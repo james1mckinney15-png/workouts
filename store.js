@@ -2,24 +2,59 @@
 (function () {
   'use strict';
   var KEY = 'workout-app-v1';
+  var FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  // The plan is one routine per weekday: workouts[d] has id 'd'+d and days [d] (0 = Sunday).
+  // Older plans (named workouts with several days) are copied onto each of their days.
+  // Moves that were on no day go to plan.saved so nothing is lost.
+  function normPlan(p) {
+    p = p && typeof p === 'object' ? p : {};
+    var ws = Array.isArray(p.workouts) ? p.workouts : [];
+    var saved = Array.isArray(p.saved) ? p.saved.filter(function (it) { return it && typeof it.ex === 'string'; }) : [];
+    var ok = ws.length === 7 && ws.every(function (w, i) { return w && w.id === 'd' + i; });
+    if (ok) {
+      ws.forEach(function (w, i) { w.name = FULL[i]; w.days = [i]; w.items = Array.isArray(w.items) ? w.items.filter(function (it) { return it && typeof it.ex === 'string'; }) : []; w.label = typeof w.label === 'string' ? w.label : ''; });
+      p.saved = saved; p.start = p.start || ''; return p;
+    }
+    var days = FULL.map(function (n, i) { return { id: 'd' + i, name: n, label: '', days: [i], items: [] }; });
+    function has(list, ex) { return list.some(function (x) { return x.ex === ex; }); }
+    ws.forEach(function (w) {
+      if (!w || !Array.isArray(w.items)) return;
+      var ds = Array.isArray(w.days) ? w.days.filter(function (d) { return d >= 0 && d <= 6; }) : [];
+      w.items.forEach(function (it) {
+        if (!it || typeof it.ex !== 'string') return;
+        var item = { ex: it.ex, sets: +it.sets > 0 ? +it.sets : 3 };
+        if (!ds.length) { if (!has(saved, it.ex)) saved.push(item); return; }
+        ds.forEach(function (d) {
+          var r = days[d];
+          if (!has(r.items, it.ex)) r.items.push({ ex: item.ex, sets: item.sets });
+          if (!r.label && w.name && !/^Workout \d+$/.test(w.name)) r.label = String(w.name);
+        });
+      });
+    });
+    return { start: p.start || '', workouts: days, saved: saved };
+  }
   function blank() {
     return {
       v: 1,
       profile: { name: '', weight: '', height: '', age: '', experience: 'some' },
       settings: { units: 'lb', listWidth: 20, welcomed: false, syncUrl: '', syncKey: '' },
       eq: { dumbbells: [], barbell: null, machine: null, cable: null, plates: [], bands: [] },
-      plan: { start: '', workouts: [] },   // workouts: [{id, name, days:[0..6], items:[{ex, sets, range}]}]
-      logs: [],                            // [{id, ex, date, sets:[{w, r}], test, note, t}]
+      plan: normPlan({}),                  // workouts: 7 day routines [{id:'d0'..'d6', name, label, days:[d], items:[{ex, sets}]}], saved: [{ex, sets}]
+      logs: [],                            // [{id, ex, date, sets:[{w, r}], test, note, t, lateFor:'YYYY-MM-DD' when a missed day was made up}]
+      skips: [],                           // [{date:'YYYY-MM-DD', day:0..6}] days she chose to skip
       updated: 0
     };
   }
+  function cleanSkips(a) { return Array.isArray(a) ? a.filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.date) && x.day >= 0 && x.day <= 6; }) : []; }
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (!s || typeof s !== 'object') return blank();
       var b = blank();
       ['profile', 'settings', 'eq', 'plan'].forEach(function (k) { b[k] = Object.assign(b[k], s[k] || {}); });
+      b.plan = normPlan(b.plan);
       b.logs = Array.isArray(s.logs) ? s.logs : [];
+      b.skips = cleanSkips(s.skips);
       b.updated = s.updated || 0;
       return b;
     } catch (e) { return blank(); }
@@ -43,11 +78,14 @@
     if (!validate(o)) return false;
     var b = blank();
     ['profile', 'settings', 'eq', 'plan'].forEach(function (k) { b[k] = Object.assign(b[k], o[k] || {}); });
+    b.plan = normPlan(b.plan);
     b.logs = o.logs;
+    b.skips = cleanSkips(o.skips);
     state = b; save(); return true;
   }
   window.Store = {
     get: function () { return state; },
+    DAYS_FULL: FULL, normPlan: normPlan,
     save: save, uid: uid, replace: replace, validate: validate, blank: blank,
     onChange: function (f) { listeners.push(f); },
     reset: function () { state = blank(); save(); }

@@ -114,6 +114,23 @@
   function bestE1(log) { let b = 0; for (const s of log.sets || []) b = Math.max(b, e1rm(+s.w, +s.r)); return b; }
   function repsAtWeight(log, w) { return (log.sets || []).filter(s => Math.abs((+s.w || 0) - w) < 1e-9).map(s => +s.r || 0); }
 
+  // Less than 2 days since she last did this move (for example a missed day made up late):
+  // repeat last time's numbers instead of adding, so the muscle gets its recovery.
+  function tooSoon(out, last, today, w, r, lo, units, load) {
+    const g = daysBetween(last.date, today);
+    if (g >= 2 || last.test || !r.length) return null;
+    const t = Math.max(1, Math.min(...r));
+    return Object.assign(out, { mode: 'rest', weight: w, target: t, gap: g,
+      msg: (g === 0 ? 'You already did this today' : 'You did this yesterday') + '. Repeat last time' + (load === 'weight' && w != null ? ': ' + fmt(w, units) + ',' : ',') + ' ' + out.sets + ' sets of ' + t + (load === 'time' ? ' seconds' : ' reps') + '. Don\'t push for more until you have had 2 days of rest.' });
+  }
+
+  // She ticked "I felt off today": keep the same numbers next time, never raise them.
+  function offHold(out, w, r, lo, hi, units, load) {
+    const t = Math.min(hi, Math.max(lo, Math.max(...r)));
+    return { mode: 'rest', weight: w, target: t, off: true,
+      msg: 'Last time you felt off, so nothing goes up. Repeat ' + (load === 'weight' && w != null ? fmt(w, units) + ' for ' : '') + out.sets + ' sets of ' + t + (load === 'time' ? ' seconds' : ' reps') + ', and the app picks up from there.' };
+  }
+
   // ---------- the main rule ----------
   // ex: exercise; logs: this exercise's logs; ctx: {eq, units, profile, today, sets, range}
   function next(ex, logs, ctx) {
@@ -121,7 +138,8 @@
     const today = ctx.today || isoDay(Date.now());
     const range = ctx.range || ex.reps || [8, 12];
     const lo = range[0], hi = range[1];
-    const sets = ctx.sets || 3;
+    const planSets = ctx.sets || 3;
+    let sets = planSets;
     const done = (logs || []).filter(l => l && l.sets && l.sets.some(s => s.r > 0)).sort((a, b) => toDay(a.date) - toDay(b.date));
     const last = done[done.length - 1];
     const load = ex.load || 'weight';
@@ -136,16 +154,21 @@
       if (!last) return Object.assign(out, { mode: 'start', target: lo, weight: load === 'band' ? 0 : null,
         msg: 'First time: do ' + sets + ' sets, aiming for ' + lo + ' to ' + hi + unit + (load === 'band' ? ' with the lightest band' : '') + '. Log what you get.' });
       const w = sessionWeight(last), r = repsAtWeight(last, w);
+      sets = Math.min(5, Math.max(planSets, r.length)); out.sets = sets;
+      out.prev = { weight: load === 'band' ? w : null, sets: r.length, reps: r };
+      const soon = tooSoon(out, last, today, load === 'band' ? w : null, r, lo, ctx.units, load); if (soon) return soon;
+      if (last.off) return Object.assign(out, offHold(out, load === 'band' ? w : null, r, lo, hi, ctx.units, load));
       const allTop = r.length >= sets && r.every(x => x >= hi);
       if (load === 'band') {
         const bands = (ctx.eq && ctx.eq.bands) || [];
-        if (allTop && w + 1 < bands.length) return Object.assign(out, { mode: 'up', weight: w + 1, target: lo, msg: 'You hit ' + hi + ' reps on every set. Move up to the next band and aim for ' + lo + ' reps.' });
-        if (allTop) return Object.assign(out, { mode: 'hold', weight: w, target: hi, msg: 'You hit the top with your strongest band. Try a harder version or slow each rep down.' });
+        if (allTop && w + 1 < bands.length) return Object.assign(out, { mode: 'up', weight: w + 1, sets: planSets, target: lo, msg: 'You hit ' + hi + ' reps on every set. Move up to the next band and aim for ' + lo + ' reps.' });
+        if (allTop && sets < 5) return Object.assign(out, { mode: 'up', weight: w, sets: sets + 1, target: lo, msg: 'You hit ' + hi + ' reps on every set with your strongest band. Add a set: ' + (sets + 1) + ' sets of ' + lo + ' to ' + hi + ' reps.' });
+        if (allTop) return Object.assign(out, { mode: 'hold', weight: w, target: hi, msg: 'You hit the top on 5 sets with your strongest band. Try a harder version or slow each rep down.' });
         return Object.assign(out, { mode: 'reps', weight: w, target: Math.min(hi, Math.max(...r, lo - 1) + 1), msg: 'Same band. Try to add one rep to each set.' });
       }
       if (allTop) {
         if (load === 'time') return Object.assign(out, { mode: 'up', target: hi + 5, range: [lo + 5, hi + 5], msg: 'You held ' + hi + ' seconds on every set. Add 5 seconds next time.' });
-        if (sets < 5) return Object.assign(out, { mode: 'up', sets: sets + 1, target: lo, msg: 'You hit ' + hi + ' reps on every set. Add a set, or switch to a harder version of this move.' });
+        if (sets < 5) return Object.assign(out, { mode: 'up', sets: sets + 1, target: lo, msg: 'You hit ' + hi + ' reps on every set. Add a set: ' + (sets + 1) + ' sets of ' + lo + ' to ' + hi + ' reps (or switch to a harder version of this move).' });
         return Object.assign(out, { mode: 'up', target: hi, msg: 'You are at the top of the range on 5 sets. Switch to a harder version of this move.' });
       }
       const best = Math.max(...r, 0);
@@ -174,33 +197,98 @@
     if (last.test) return Object.assign(out, { mode: 'work', weight: W, target: lo, msg: reason + ' Do ' + sets + ' sets of ' + lo + ' to ' + hi + ' reps.' });
 
     const r = repsAtWeight(last, W);
+    // Sets carry over from last time (she may have added one), up to 5.
+    sets = Math.min(5, Math.max(planSets, r.length)); out.sets = sets;
+    out.prev = { weight: W, sets: r.length, reps: r };
+    const soon = tooSoon(out, last, today, W, r, lo, ctx.units, 'weight'); if (soon) return soon;
+    if (last.off) return Object.assign(out, offHold(out, W, r, lo, hi, ctx.units, 'weight'));
     const allTop = r.length >= sets && r.every(x => x >= hi);
-    const misses = s => { const rr = repsAtWeight(s, sessionWeight(s)); return rr.filter(x => x < lo).length >= Math.max(2, Math.ceil(rr.length / 2)); };
+    const misses = s => { if (s.off) return false; const rr = repsAtWeight(s, sessionWeight(s)); return rr.filter(x => x < lo).length >= Math.max(2, Math.ceil(rr.length / 2)); };
     if (allTop) {
       const up = above(opt.list, W);
-      if (up == null) return Object.assign(out, { mode: 'reps', weight: W, target: hi, msg: 'That is the heaviest you have listed. Add a set, slow the reps down, or add heavier equipment in Settings.' });
+      if (up == null && sets < 5) return Object.assign(out, { mode: 'up', weight: W, sets: sets + 1, target: lo, msg: 'You hit ' + hi + ' on every set, and ' + fmt(W, ctx.units) + ' is the heaviest you have listed. Add a set: ' + (sets + 1) + ' sets of ' + lo + ' to ' + hi + ' reps.' });
+      if (up == null) return Object.assign(out, { mode: 'reps', weight: W, target: hi, msg: 'You are at the top on 5 sets with the heaviest weight you have listed. Slow each rep down, or add heavier equipment in Settings so I can move you up.' });
       // Working sets usually stop a couple of reps short of failure, so count 2 reps in reserve.
       let e1r = 0; for (const x of last.sets || []) e1r = Math.max(e1r, e1rm(+x.w, (+x.r || 0) + 2));
       const pred = repsAt(e1r, up);
       const cap = hi + 5;
-      if (pred >= lo - 2) return Object.assign(out, { mode: 'up', weight: up, target: Math.max(lo - 2, Math.min(lo, pred)), predicted: pred,
-        msg: 'You hit ' + hi + ' on every set. Move up to ' + fmt(up, ctx.units) + ' and aim for ' + lo + ' reps (expect about ' + pred + ').' });
+      if (pred >= lo - 2) return Object.assign(out, { mode: 'up', weight: up, sets: planSets, target: Math.max(lo - 2, Math.min(lo, pred)), predicted: pred,
+        msg: 'You hit ' + hi + ' on every set. Move up to ' + fmt(up, ctx.units) + ' and aim for ' + lo + ' reps (expect about ' + pred + ')' + (planSets < sets ? ', back to ' + planSets + ' sets' : '') + '.' });
       if (Math.min(...r) < cap) return Object.assign(out, { mode: 'reps', weight: W, target: Math.min(cap, Math.min(...r) + 1), predicted: pred,
         msg: 'The next weight you own, ' + fmt(up, ctx.units) + ', is a big jump (about ' + Math.round((up / W - 1) * 100) + '% heavier, only about ' + pred + ' reps). Stay at ' + fmt(W, ctx.units) + ' and build to ' + cap + ' reps first.' });
-      return Object.assign(out, { mode: 'up', weight: up, target: Math.max(1, pred), predicted: pred,
+      return Object.assign(out, { mode: 'up', weight: up, sets: planSets, target: Math.max(1, pred), predicted: pred,
         msg: 'Move up to ' + fmt(up, ctx.units) + '. Expect about ' + pred + ' reps at first; that is normal after a big jump. Build back up to ' + lo + '.' });
     }
     if (misses(last)) {
       let streak = 0;
-      for (let i = done.length - 1; i >= 0; i--) { const l = done[i]; if (l.test || Math.abs(sessionWeight(l) - W) > 1e-9 || !misses(l)) break; streak++; }
+      for (let i = done.length - 1; i >= 0; i--) { const l = done[i]; if (l.off) continue; if (l.test || Math.abs(sessionWeight(l) - W) > 1e-9 || !misses(l)) break; streak++; }
       if (streak >= 2) {
         let t = atOrBelow(opt.list, W * 0.9); if (t == null || t >= W) t = below(opt.list, W); if (t == null) t = W;
-        return Object.assign(out, { mode: 'down', weight: t, target: lo, msg: 'Two hard sessions in a row at ' + fmt(W, ctx.units) + '. Drop to ' + fmt(t, ctx.units) + ' and build back up. This is normal.' });
+        return Object.assign(out, { mode: 'down', weight: t, sets: planSets, target: lo, msg: 'Two hard sessions in a row at ' + fmt(W, ctx.units) + '. Drop to ' + fmt(t, ctx.units) + ' and build back up. This is normal.' });
       }
       return Object.assign(out, { mode: 'reps', weight: W, target: lo, msg: 'Tough one. Stay at ' + fmt(W, ctx.units) + ' and aim for ' + lo + ' reps on each set.' });
     }
     const t = Math.min(hi, Math.max(Math.min(...r), lo - 1) + 1);
     return Object.assign(out, { mode: 'reps', weight: W, target: t, msg: 'Stay at ' + fmt(W, ctx.units) + ' and try for ' + t + ' reps on each set (one more than your lowest set last time).' });
+  }
+
+  // What changed from last time: list of 'weight' | 'reps' | 'sets' going up or down.
+  function changes(r) {
+    const p = r && r.prev, out = [];
+    if (!p || r.mode === 'test' || r.mode === 'hold' || r.mode === 'start' || r.mode === 'rest') return out;
+    if (r.weight != null && p.weight != null && Math.abs(r.weight - p.weight) > 1e-9) out.push({ what: 'weight', dir: r.weight > p.weight ? 'up' : 'down' });
+    if (r.sets !== p.sets && p.sets > 0) out.push({ what: 'sets', dir: r.sets > p.sets ? 'up' : 'down' });
+    const lowest = p.reps && p.reps.length ? Math.min(...p.reps) : null;
+    if (!out.some(c => c.what === 'weight') && lowest != null && r.target != null && typeof r.target === 'number' && r.target > lowest) out.push({ what: 'reps', dir: 'up' });
+    return out;
+  }
+  // ---------- left and right sides ----------
+  // One-arm and one-leg moves log each side. Progression follows the weaker side of each set,
+  // so the weaker side sets the pace and can catch up (lead with it, match it on the other side).
+  function sideScore(load, s) {
+    const w = +s.w || 0, r = +s.r || 0;
+    if (load === 'weight') return e1rm(w, r);
+    if (load === 'band') return w * 1000 + r;   // a lighter band is weaker whatever the reps
+    return r;
+  }
+  function weaker(load, a, b) { return sideScore(load, a) <= sideScore(load, b) ? a : b; }
+  // rows: [{s, side:'L'|'R', w, r}] with r > 0. Returns the weaker side of each set that has both sides.
+  function pairSides(load, rows) {
+    const by = {}, order = [];
+    rows.forEach(x => { const k = String(x.s); if (!by[k]) { by[k] = {}; order.push(k); } by[k][x.side] = x; });
+    const sets = [], half = [];
+    order.forEach(k => { const p = by[k]; if (p.L && p.R) { const w = weaker(load, p.L, p.R); sets.push({ w: +w.w || 0, r: +w.r || 0 }); } else half.push(+k); });
+    return { sets, half };
+  }
+  // How far apart the sides were in one log: {weak:'L'|'R'|null, pct, L, R} (pct of the stronger side).
+  function sideGap(log, load) {
+    const sd = log && log.sides; if (!sd || !sd.L || !sd.R || !sd.L.length || !sd.R.length) return null;
+    const n = Math.min(sd.L.length, sd.R.length);
+    let rl = 0, rr = 0, el = 0, er = 0, bandL = -1, bandR = -1, sameW = true;
+    for (let i = 0; i < n; i++) {
+      const a = sd.L[i], b = sd.R[i];
+      rl += +a.r || 0; rr += +b.r || 0;
+      el += e1rm(+a.w, +a.r); er += e1rm(+b.w, +b.r);
+      if ((+a.w || 0) !== (+b.w || 0)) sameW = false;
+      if (load === 'band') { bandL = Math.max(bandL, +a.w || 0); bandR = Math.max(bandR, +b.w || 0); }
+    }
+    if (load === 'band' && bandL !== bandR) return { weak: bandL < bandR ? 'L' : 'R', pct: null, band: true, L: rl, R: rr, by: 'band' };
+    // Same weight (or no weight): compare the reps or seconds. Different weights: compare estimated strength.
+    const byReps = load !== 'weight' || sameW;
+    const tl = byReps ? rl : el, tr = byReps ? rr : er;
+    const hi = Math.max(tl, tr); if (!(hi > 0)) return null;
+    const pct = Math.round(Math.abs(tl - tr) / hi * 100);
+    return { weak: tl === tr ? null : (tl < tr ? 'L' : 'R'), pct, L: rl, R: rr, by: byReps ? 'reps' : 'strength' };
+  }
+  // A gap worth pointing out: about 10% or more (a common rule of thumb; research uses 10 to 15%).
+  function sideNote(logs, load) {
+    const withSides = (logs || []).filter(l => l && l.sides);
+    if (!withSides.length) return null;
+    const g = sideGap(withSides[withSides.length - 1], load);
+    if (!g || !g.weak || !(g.band || g.pct >= 10)) return { even: true, weak: g && g.weak };
+    let streak = 0;
+    for (let i = withSides.length - 1; i >= 0; i--) { const x = sideGap(withSides[i], load); if (x && x.weak === g.weak && (x.band || x.pct >= 10)) streak++; else break; }
+    return { even: false, weak: g.weak, pct: g.pct, band: !!g.band, by: g.by, L: g.L, R: g.R, streak };
   }
 
   function fmt(w, units) { if (w == null) return ''; const s = (Math.round(w * 100) / 100).toString(); return s + ' ' + (units || 'lb'); }
@@ -227,13 +315,14 @@
     const first = done[0], last = done[done.length - 1];
     const weeks = daysBetween(first.date, last.date) / 7;
     if (weeks < 2) return null;
+    // Expected gain for the sessions she actually did (skipped days are not held against her).
     let e = bestE1(first);
-    for (let wk = 0; wk < Math.floor(weeks); wk++) for (let s = 0; s < perWeek; s++) e *= 1 + ratePerSession(wk);
+    for (let i = 1; i < done.length; i++) e *= 1 + ratePerSession(Math.floor(daysBetween(first.date, done[i].date) / 7));
     const actual = Math.max(...done.slice(-3).map(bestE1));
     return { expected: round2(e), actual: round2(actual), ratio: round2(actual / e) };
   }
 
-  const api = { e1rm, repsAt, weightFor, options, barbellTotals, optionsOrFallback, startWeight, next, forecast, onTrack, sessionWeight, bestE1, daysBetween, isoDay, toDay, fmt, atOrBelow, above };
+  const api = { weaker, pairSides, sideGap, sideNote, changes, e1rm, repsAt, weightFor, options, barbellTotals, optionsOrFallback, startWeight, next, forecast, onTrack, sessionWeight, bestE1, daysBetween, isoDay, toDay, fmt, atOrBelow, above };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

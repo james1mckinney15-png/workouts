@@ -83,3 +83,31 @@ label.btn{display:inline-block}
 #main a{color:var(--accent)}#main a.btn{color:#fff}#main a.btn.sec{color:var(--accent)}
 .card a,.chip{text-decoration:none}
 .exrow img{max-height:80px;object-fit:contain}
+/* day routines and next-time lines */
+.presc{font-weight:700;font-size:15.5px;margin:6px 0 2px}
+.presc2{display:block;color:var(--muted,#5b6570);margin-top:2px}
+.chg{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;margin-left:6px;background:#ecf7f0;color:#1d7a43;vertical-align:1px}
+.chg.down{background:#fdf6e9;color:#8a5a00}
+.mv{display:flex;gap:8px;align-items:flex-start;border-top:1px solid #eef0f2;padding:7px 0}
+.mv .mk{width:18px;color:#9aa3ad;font-weight:700}.mv.ok .mk{color:#1d7a43}
+.good{color:#1d7a43;font-weight:600}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--line);border-radius:10px;padding:6px 2px;background:#fff;color:var(--text);text-decoration:none;font-size:13px;min-width:0}
+.wd .small{font-size:11px;color:#6b7580;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.wd.today{border-color:var(--accent);border-width:2px}.wd.done{background:#ecf7f0}.wd.part{background:#fdf6e9}
+.prow{border-top:1px solid #eef0f2;padding:6px 0}
+select.btn{appearance:auto}
+.offbox{display:flex;gap:8px;align-items:flex-start;background:#f4f6f8;border:1px solid var(--line);border-radius:12px;padding:10px;margin:12px 0;font-size:14.5px;line-height:1.4}
+.offbox input{width:20px;height:20px;margin-top:1px;flex:0 0 auto}
+.wd.skip{background:#f1f2f4;color:#6b7580}
+.mrow{border-top:1px solid #eef0f2;padding:8px 0;display:flex;flex-direction:column;gap:6px}.mrow:first-child{border-top:0}
+/* Finished-the-routine choice */
+.qcard{border:2px solid #2e7d32;background:#f3faf3}
+.qcard .qh{display:block;font-size:17px;margin-bottom:6px}
+.qcard .row .btn{flex:1 1 220px}
+.card.needs{outline:3px solid #ef6c00;outline-offset:2px}
+/* Left and right rows on one-arm and one-leg moves */
+table.sets.uni td.sd{font-weight:600;font-size:13.5px;color:#455a64;white-space:nowrap}
+table.sets.uni tr.pair2 td{border-top:0;padding-top:0}
+table.sets.uni tr:not(.pair2) td{border-top:1px solid #eef0f2}
+.sidetip{margin:6px 0}
