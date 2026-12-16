@@ -754,9 +754,9 @@
       '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a woman, 19 or older.</p>' +
       '<button class="btn" id="fgSave">Save goal</button></div>';
     // planner link
-    html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can give you the address and password.</p>' +
+    html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
       '<label class="field">Meal planner web address<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
-      '<label class="field">Password<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
+      '<label class="field">Password (only if the planner has one)<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
       '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
     main.innerHTML = html;
     $('#wiSave').onclick = function () {
@@ -793,6 +793,19 @@
         .catch(function () { $('#fitStat').textContent = 'Could not reach the meal planner. Check the address.'; });
     };
     $('#flSend').onclick = function () { $('#fitStat').textContent = 'Sending…'; FitLink.send(true).then(function (ok) { if (!ok && !foodPlan()) $('#fitStat').textContent = 'Set your goal first.'; }); };
+  };
+
+  // setup link from Drew: #/link/<planner address>. Saves the address, opens Food and tests the link.
+  V.link = function (u) {
+    var s = st();
+    if (!window.FitLink || !FitLink.okUrl(u || '')) { toast('That setup link is not complete. Ask Drew to send it again.'); location.replace('#/food'); return; }
+    s.settings.fitUrl = u; s.food.linkStatus = 'Testing the meal planner link…'; S.save();
+    location.replace('#/food');
+    FitLink.test(u, s.settings.fitKey).then(function (j) {
+      if (j && j.ok) { FitLink.setStatus(foodPlan() ? 'Connected. Sending your numbers…' : 'Connected. Answer the goal questions below and your numbers go to the meal planner.'); toast('Meal planner linked.'); FitLink.send(true); }
+      else FitLink.setStatus('The meal planner said: ' + (j && j.error || 'no answer'));
+      S.save();
+    }).catch(function () { FitLink.setStatus('Could not reach the meal planner yet. Open the Food page again when you have signal.'); S.save(); });
   };
 
   // ---------- settings ----------
@@ -860,7 +873,7 @@
     closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
     var parts = (location.hash.replace(/^#\/?/, '') || 'today').split('/').map(decodeURIComponent);
     var v = parts[0];
-    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today' }[v] || v;
+    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food' }[v] || v;
     if (!V[v]) { v = 'today'; railKey = 'today'; parts = ['today']; }
     renderRail(railKey);
     V[v](parts[1], parts[2]);

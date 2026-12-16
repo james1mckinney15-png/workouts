@@ -1,6 +1,6 @@
 // Sends Misty's daily calorie and protein targets to the family meal planner (the McKinney Finances dashboard).
 // Only the targets go: calories, usual calories, protein and the date. Her weight and goal stay on this phone.
-// The planner's web address and password are typed in on the Food page. They are never part of the app's code.
+// The planner's web address comes from a setup link Drew sends (or is typed on the Food page). It is never part of the app's code.
 (function () {
   'use strict';
   var S = window.Store, busy = false, compute = null;
@@ -14,18 +14,18 @@
   // force: send even if the same numbers went today
   function send(force) {
     var c = cfg(), f = S.get().food;
-    if (!c.url || !okUrl(c.url) || !c.key) return Promise.resolve(false);
+    if (!c.url || !okUrl(c.url)) return Promise.resolve(false);
     var p = compute && compute(); if (!p) return Promise.resolve(false);
     if (!force && same(p, f.sent)) return Promise.resolve(true);
     if (busy) { f.sendPending = true; return Promise.resolve(false); }
     busy = true; f.sendPending = true;
-    return post(c.url, { kind: 'fit', key: c.key, t: p.t, m: p.m, p: p.p, d: p.d })
+    return post(c.url, { kind: 'fit', key: c.key || '', t: p.t, m: p.m, p: p.p, d: p.d })
       .then(function (j) { if (!j || !j.ok) throw new Error(j && j.error || 'failed'); f.sent = p; f.sendPending = false; setStatus('Meal planner updated ' + new Date().toLocaleString() + ': ' + p.t.toLocaleString() + ' calories a day.'); return true; })
       .catch(function (e) { setStatus('Meal planner not updated yet (' + (navigator.onLine ? e.message : 'no signal') + '). It will try again.'); return false; })
       .then(function (ok) { busy = false; try { localStorage.setItem('workout-app-v1', JSON.stringify(S.get())); } catch (x) {} return ok; });
   }
-  function test(url, key) { return post(url, { kind: 'fit', action: 'ping', key: key }); }
+  function test(url, key) { return post(url, { kind: 'fit', action: 'ping', key: key || '' }); }
   window.addEventListener('online', function () { if (S.get().food.sendPending) send(true); });
   setTimeout(function () { if (S.get().food.sendPending) send(true); }, 4000);
-  window.FitLink = { send: send, test: test, okUrl: okUrl, setCompute: function (fn) { compute = fn; } };
+  window.FitLink = { send: send, test: test, okUrl: okUrl, setStatus: setStatus, setCompute: function (fn) { compute = fn; } };
 })();
