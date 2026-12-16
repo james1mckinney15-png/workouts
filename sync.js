@@ -6,7 +6,7 @@
   function cfg() { var s = S.get().settings; return { url: (s.syncUrl || '').trim(), key: s.syncKey || '' }; }
   function okUrl(u) { return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u); }
   function status(t) { var s = S.get().settings; s.syncStatus = t; try { localStorage.setItem('workout-app-v1', JSON.stringify(S.get())); } catch (e) {} var el = document.getElementById('syncStat'); if (el) el.textContent = t; }
-  function withNames(st) { var o = JSON.parse(JSON.stringify(st)); var by = (window.App && App.BY) || {}; o.logs.forEach(function (l) { if (by[l.ex]) l.name = by[l.ex].name; }); delete o.settings.syncKey; return o; }
+  function withNames(st) { var o = JSON.parse(JSON.stringify(st)); var by = (window.App && App.BY) || {}; o.logs.forEach(function (l) { if (by[l.ex]) l.name = by[l.ex].name; }); delete o.settings.syncKey; delete o.settings.fitKey; return o; }
   function send() {
     var c = cfg(); if (!c.url || !okUrl(c.url) || !c.key) return Promise.resolve(false);
     if (busy) { again = true; return Promise.resolve(false); }
@@ -46,7 +46,7 @@
         if (!j.ok) { status('The Sheet said: ' + j.error); return; }
         if (!j.data || !S.validate(j.data)) { status('The Sheet has no saved data yet.'); return; }
         if (!confirm('Replace what is on this phone with the Sheet copy (' + j.data.logs.length + ' entries)?')) { status(''); return; }
-        j.data.settings.syncUrl = s.syncUrl; j.data.settings.syncKey = s.syncKey;
+        j.data.settings.syncUrl = s.syncUrl; j.data.settings.syncKey = s.syncKey; j.data.settings.fitUrl = s.fitUrl; j.data.settings.fitKey = s.fitKey;
         S.replace(j.data); status('Loaded from the Sheet.'); if (window.App) App.route();
       }).catch(function () { status('Could not reach the Sheet.'); });
     };

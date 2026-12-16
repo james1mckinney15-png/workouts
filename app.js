@@ -52,7 +52,7 @@
   function onLeave(f) { cleanups.push(f); }
 
   // ---------- menu ----------
-  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['settings', '⚙️', 'Settings']];
+  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
   function renderRail(active) {
     $('#rail').innerHTML = MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('');
   }
@@ -581,6 +581,7 @@
     }).join('') + '</div>';
     var others = ORDER.filter(function (d) { return d !== dow && dayItems(d).length; });
     if (others.length) html += '<p class="small muted" style="margin-top:12px">Doing a different day\'s routine today?</p><div class="chips">' + others.map(function (d) { return '<a class="chip" href="#/do/d' + d + '">' + esc(dayTitle(d)) + '</a>'; }).join('') + '</div>';
+    if (s.food && s.food.goal) { var lw = (s.weighins || []).slice(-1)[0]; html += '<div class="card small" style="margin-top:12px">' + (lw ? 'Last weigh-in ' + esc(niceDate(lw.date)) + '. ' : 'No weigh-ins yet. ') + '<a href="#/food">Weigh in and see today\'s calories</a></div>'; }
     html += '<p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting.</p>';
     main.innerHTML = html;
     main.onclick = function (e) {
@@ -690,6 +691,108 @@
       chartSVG(ex, logs) +
       '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="row small" style="border-bottom:1px solid #eef0f2;padding:6px 0;justify-content:space-between"><span><b>' + esc(niceDate(l.date)) + '</b>' + (l.test ? ' (test)' : '') + (l.off ? ' (felt off)' : '') + ' · ' + esc(logText(ex, l)) + '</span><button class="btn warn sm" data-del="' + l.id + '">Delete</button></div>'; }).join('');
     main.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-del'); if (!d) return; if (!confirm('Delete this entry?')) return; st().logs = st().logs.filter(function (l) { return l.id !== d; }); S.save(); if (window.Sync) Sync.push(); V.progress(id); };
+  };
+
+  // ---------- food: weigh-ins, calorie and protein targets, and the meal planner link ----------
+  var FD = window.Food;
+  function fmtKg(kg) { var u = units(), v = FD.fromKg(kg, u); return (Math.round(v * 10) / 10) + ' ' + u; }
+  function isWeighted(id) { return !!BY[id] && BY[id].load === 'weight'; }
+  function foodPlan() {
+    var s = st(), f = s.food;
+    if (!f.goal || !f.bf) return null;
+    var stg = FD.strength(s.logs, today(), E.bestE1, isWeighted);
+    return FD.plan(f, s.profile, s.weighins, today(), { units: units(), strength: stg });
+  }
+  // The weekly nudge from the weight trend, at most once every 7 days.
+  function foodWeekly() {
+    var s = st(), f = s.food, pl = foodPlan(); if (!pl || !pl.ok) return false;
+    var since = f.since || '', wi = s.weighins.filter(function (x) { return x.date >= since; });
+    var w = FD.weekly(f, pl, FD.trend(wi, today()), today()); if (!w) return false;
+    var changed = w.adj !== (+f.adj || 0);
+    f.adj = w.adj; f.adjOn = w.adjOn; f.note = w.note; S.save(); return changed;
+  }
+  if (window.FitLink) FitLink.setCompute(function () { var pl = foodPlan(); return pl && pl.ok ? FD.forPlanner(pl, today()) : null; });
+  function sendPlanner() { if (window.FitLink) FitLink.send(false); }
+  var SHARED_PART = 4400 / 14; // calories in one of the planner's 7 parts of half a dinner (batches run 4,000 to 4,800)
+  V.food = function () {
+    setList(null);
+    var s = st(), f = s.food, p = s.profile, main = $('#main'), u = units(), td = today();
+    if (foodWeekly()) sendPlanner();
+    var pl = foodPlan(), tr = FD.trend(s.weighins, td);
+    var html = '<h1>Food</h1><p class="muted">Daily calories and protein, worked out on this phone from your weigh-ins and your lifts with fixed, published formulas. The meal planner can size your dinners from them.</p>' +
+      '<p class="safety">These are general guidelines, not medical advice. If your doctor, midwife or a dietitian has told you something different, go with them.</p>';
+    // today's numbers
+    html += '<h2>Your numbers</h2><div class="card">';
+    if (!f.goal || !f.bf) html += '<p><b>Answer the questions under “Your goal” below</b> to see your numbers.</p>';
+    else if (!pl.ok) html += pl.warn.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('');
+    else {
+      var parts = Math.round(2 * Math.max(0.6, Math.min(1.15, pl.target / pl.maint)) * 4) / 4, shared = Math.round(SHARED_PART * 2 * parts / 10) * 10, rest = pl.target - shared;
+      html += '<div class="stat"><small>Eat about</small><span class="big">' + pl.target.toLocaleString() + '</span> calories a day</div>' +
+        '<div class="stat"><small>Protein</small><span class="big">' + pl.protein + ' g</span> a day or more</div>' +
+        '<p class="small">To keep your weight you\'d eat about ' + pl.maint.toLocaleString() + '. Dinner and lunch from the meal planner come to about ' + shared.toLocaleString() + ', which leaves about ' + Math.max(0, rest).toLocaleString() + ' for breakfast and snacks.</p>';
+      if (pl.pace > 0) {
+        html += '<p>Pace: about ' + fmtKg(pl.pace) + ' a week.' + (pl.weeksToNotice ? ' You\'d likely notice a difference in about <b>' + pl.weeksToNotice + ' weeks</b> (about ' + fmtKg(pl.noticeKg) + ').' : '') + '</p>';
+        if (pl.realistic === false) html += '<div class="tip down">' + esc(f.weeks) + ' weeks would need losing faster than is safe' + (f.bf !== 'no' ? ' while breastfeeding' : '') + ', so the plan uses the safe pace instead.</div>';
+      }
+      pl.msgs.forEach(function (m) { html += '<div class="tip">' + esc(m) + '</div>'; });
+      if (f.note) html += '<p class="small muted">This week: ' + esc(f.note) + '</p>';
+    }
+    html += '<p class="small muted">' + (tr == null ? 'The plan checks your weight trend once you have 4 weigh-ins over at least 10 days.' : 'Weight trend over 3 weeks: ' + (Math.abs(tr) < 0.02 ? 'steady' : (tr < 0 ? 'losing ' : 'gaining ') + fmtKg(Math.abs(tr)) + ' a week') + '.') + '</p></div>';
+    // weigh-in
+    var last = s.weighins.slice(-8).reverse();
+    html += '<h2>Weigh in</h2><div class="card"><div class="row"><label class="field" style="max-width:170px">Weight (' + u + ')<input id="wiW" inputmode="decimal"></label><label class="field" style="max-width:190px">Date<input id="wiD" type="date" value="' + td + '" max="' + td + '"></label></div><button class="btn" id="wiSave">Save weigh-in</button>' +
+      '<p class="muted small">Weigh in the morning, after the bathroom and before eating. Two or three times a week is plenty. Day-to-day swings are mostly water, so the plan goes by the trend.</p>' +
+      (last.length ? last.map(function (x) { return '<div class="row small" style="justify-content:space-between;border-bottom:1px solid #eef0f2;padding:6px 0"><span><b>' + esc(niceDate(x.date)) + '</b> · ' + esc(fmtKg(x.kg)) + '</span><button class="btn warn sm" data-wdel="' + x.date + '">Delete</button></div>'; }).join('') : '') + '</div>';
+    // goal
+    var opt = function (obj, cur) { return Object.keys(obj).map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(typeof obj[k] === 'string' ? obj[k] : obj[k].name) + '</option>'; }).join(''); };
+    html += '<h2>Your goal</h2><div class="card">' +
+      '<label class="field">What are you working toward?<select id="fgGoal"><option value="">Choose one</option>' + opt(FD.GOALS, f.goal) + '</select></label>' +
+      '<label class="field">How many weeks until you\'d like to notice a difference? (optional)<input id="fgWeeks" inputmode="numeric" value="' + esc(f.weeks) + '" placeholder="e.g. 12"></label>' +
+      '<label class="field">Goal weight in ' + u + ' (optional)<input id="fgGoalW" inputmode="decimal" value="' + esc(f.goalKg ? Math.round(FD.fromKg(+f.goalKg, u) * 10) / 10 : '') + '"></label>' +
+      '<label class="field">Outside your workouts, how active are your days?<select id="fgAct">' + opt(FD.TIERS, f.activity || 'low') + '</select></label>' +
+      '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>' +
+      '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a woman, 19 or older.</p>' +
+      '<button class="btn" id="fgSave">Save goal</button></div>';
+    // planner link
+    html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can give you the address and password.</p>' +
+      '<label class="field">Meal planner web address<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
+      '<label class="field">Password<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
+      '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
+    main.innerHTML = html;
+    $('#wiSave').onclick = function () {
+      var kg = FD.toKg($('#wiW').value, u), d = $('#wiD').value || td;
+      if (!kg || kg < 25 || kg > 250) { toast('Type your weight in ' + u + '.'); return; }
+      if (d > td) d = td;
+      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }).concat([{ date: d, kg: Math.round(kg * 100) / 100 }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      S.save(); foodWeekly(); if (window.Sync) Sync.push(); sendPlanner(); toast('Weigh-in saved.'); V.food();
+    };
+    main.onclick = function (e) {
+      var d = e.target.getAttribute && e.target.getAttribute('data-wdel'); if (!d) return;
+      if (!confirm('Delete this weigh-in?')) return;
+      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }); S.save(); if (window.Sync) Sync.push(); sendPlanner(); V.food();
+    };
+    $('#fgSave').onclick = function () {
+      var g = $('#fgGoal').value, bf = $('#fgBf').value;
+      if (!g || !bf) { toast('Please answer what you\'re working toward and the breastfeeding question.'); return; }
+      var wk = $('#fgWeeks').value.trim(), gw = $('#fgGoalW').value.trim();
+      if (wk && !(+wk >= 1 && +wk <= 104)) { toast('Weeks should be a number from 1 to 104, or blank.'); return; }
+      var gkg = gw ? FD.toKg(gw, u) : '';
+      if (gw && !(gkg > 25 && gkg < 250)) { toast('Type the goal weight in ' + u + ', or leave it blank.'); return; }
+      var reset = g !== f.goal || bf !== f.bf || $('#fgAct').value !== f.activity;
+      Object.assign(f, { goal: g, weeks: wk, goalKg: gkg ? Math.round(gkg * 100) / 100 : '', activity: $('#fgAct').value, bf: bf });
+      if (reset) { f.adj = 0; f.adjOn = ''; f.note = ''; f.since = td; }
+      S.save(); if (window.Sync) Sync.push(); sendPlanner(); toast('Goal saved.'); V.food();
+    };
+    $('#flSave').onclick = function () {
+      var url = $('#flU').value.trim(), key = $('#flK').value;
+      if (url && !FitLink.okUrl(url)) { $('#fitStat').textContent = 'That does not look like the meal planner\'s address (it should end in /exec).'; return; }
+      s.settings.fitUrl = url; s.settings.fitKey = key; S.save();
+      if (!url) { $('#fitStat').textContent = 'The meal planner link is off.'; return; }
+      $('#fitStat').textContent = 'Testing…';
+      FitLink.test(url, key).then(function (j) { $('#fitStat').textContent = j && j.ok ? 'Connected. Sending your numbers…' : 'The meal planner said: ' + (j && j.error || 'no answer'); if (j && j.ok) FitLink.send(true); })
+        .catch(function () { $('#fitStat').textContent = 'Could not reach the meal planner. Check the address.'; });
+    };
+    $('#flSend').onclick = function () { $('#fitStat').textContent = 'Sending…'; FitLink.send(true).then(function (ok) { if (!ok && !foodPlan()) $('#fitStat').textContent = 'Set your goal first.'; }); };
   };
 
   // ---------- settings ----------
