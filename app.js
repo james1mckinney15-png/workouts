@@ -54,7 +54,7 @@
   // ---------- menu ----------
   var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
   function renderRail(active) {
-    $('#rail').innerHTML = MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('');
+    $('#rail').innerHTML = '<a href="#/who" class="who' + (active === 'who' ? ' on' : '') + '" title="Switch person"><span class="i" aria-hidden="true">👤</span>' + esc(S.name()) + '<small>Switch</small></a>' + MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('');
   }
   function setWidth() { var w = +st().settings.listWidth || 20; document.documentElement.style.setProperty('--list', w + 'vw'); }
 
@@ -356,7 +356,7 @@
   V.quick = function () { V.body(true); };
 
   // ---------- logging ----------
-  function draftKey(k) { return 'wk-draft-' + k; }
+  function draftKey(k) { return S.draftPrefix() + k; }
   function loadDraft(k) { try { return JSON.parse(localStorage.getItem(draftKey(k)) || 'null'); } catch (e) { return null; } }
   function saveDraft(k, d) { try { localStorage.setItem(draftKey(k), JSON.stringify(d)); } catch (e) {} }
   function exCard(ex, i, setsN, forceTest, draft) {
@@ -695,17 +695,18 @@
 
   // ---------- food: weigh-ins, calorie and protein targets, and the meal planner link ----------
   var FD = window.Food;
+  var MALE = S.who() === 'drew'; // Drew's profile: men's formulas, no breastfeeding question, no meal planner link
   function fmtKg(kg) { var u = units(), v = FD.fromKg(kg, u); return (Math.round(v * 10) / 10) + ' ' + u; }
   function isWeighted(id) { return !!BY[id] && BY[id].load === 'weight'; }
   function foodPlan() {
     var s = st(), f = s.food;
-    if (!f.goal || !f.bf) return null;
+    if (!f.goal || (!MALE && !f.bf)) return null;
     var stg = FD.strength(s.logs, today(), E.bestE1, isWeighted);
-    return FD.plan(f, s.profile, s.weighins, today(), { units: units(), strength: stg });
+    return FD.plan(f, s.profile, s.weighins, today(), { units: units(), strength: stg, sex: MALE ? 'm' : 'f', own: MALE ? f.own : 0 });
   }
   // The weekly nudge from the weight trend, at most once every 7 days.
   function foodWeekly() {
-    var s = st(), f = s.food, pl = foodPlan(); if (!pl || !pl.ok) return false;
+    var s = st(), f = s.food, pl = foodPlan(); if (!pl || !pl.ok || pl.own) return false;
     var since = f.since || '', wi = s.weighins.filter(function (x) { return x.date >= since; });
     var w = FD.weekly(f, pl, FD.trend(wi, today()), today()); if (!w) return false;
     var changed = w.adj !== (+f.adj || 0);
@@ -719,20 +720,20 @@
     var s = st(), f = s.food, p = s.profile, main = $('#main'), u = units(), td = today();
     if (foodWeekly()) sendPlanner();
     var pl = foodPlan(), tr = FD.trend(s.weighins, td);
-    var html = '<h1>Food</h1><p class="muted">Daily calories and protein, worked out on this phone from your weigh-ins and your lifts with fixed, published formulas. The meal planner can size your dinners from them.</p>' +
-      '<p class="safety">These are general guidelines, not medical advice. If your doctor, midwife or a dietitian has told you something different, go with them.</p>';
+    var html = '<h1>Food</h1><p class="muted">Daily calories and protein, worked out on this phone from your weigh-ins and your lifts with fixed, published formulas.' + (MALE ? '' : ' The meal planner can size your dinners from them.') + '</p>' +
+      '<p class="safety">These are general guidelines, not medical advice. If your doctor' + (MALE ? '' : ', midwife') + ' or a dietitian has told you something different, go with them.</p>';
     // today's numbers
     html += '<h2>Your numbers</h2><div class="card">';
-    if (!f.goal || !f.bf) html += '<p><b>Answer the questions under “Your goal” below</b> to see your numbers.</p>';
+    if (!f.goal || (!MALE && !f.bf)) html += '<p><b>Answer the questions under “Your goal” below</b> to see your numbers.</p>';
     else if (!pl.ok) html += pl.warn.map(function (w) { return '<p>' + esc(w) + '</p>'; }).join('');
     else {
       var parts = Math.round(2 * Math.max(0.6, Math.min(1.15, pl.target / pl.maint)) * 4) / 4, shared = Math.round(SHARED_PART * 2 * parts / 10) * 10, rest = pl.target - shared;
       html += '<div class="stat"><small>Eat about</small><span class="big">' + pl.target.toLocaleString() + '</span> calories a day</div>' +
         '<div class="stat"><small>Protein</small><span class="big">' + pl.protein + ' g</span> a day or more</div>' +
-        '<p class="small">To keep your weight you\'d eat about ' + pl.maint.toLocaleString() + '. Dinner and lunch from the meal planner come to about ' + shared.toLocaleString() + ', which leaves about ' + Math.max(0, rest).toLocaleString() + ' for breakfast and snacks.</p>';
+        '<p class="small">To keep your weight you\'d eat about ' + pl.maint.toLocaleString() + '.' + (MALE ? '' : ' Dinner and lunch from the meal planner come to about ' + shared.toLocaleString() + ', which leaves about ' + Math.max(0, rest).toLocaleString() + ' for breakfast and snacks.') + '</p>';
       if (pl.pace > 0) {
         html += '<p>Pace: about ' + fmtKg(pl.pace) + ' a week.' + (pl.weeksToNotice ? ' You\'d likely notice a difference in about <b>' + pl.weeksToNotice + ' weeks</b> (about ' + fmtKg(pl.noticeKg) + ').' : '') + '</p>';
-        if (pl.realistic === false) html += '<div class="tip down">' + esc(f.weeks) + ' weeks would need losing faster than is safe' + (f.bf !== 'no' ? ' while breastfeeding' : '') + ', so the plan uses the safe pace instead.</div>';
+        if (pl.realistic === false) html += '<div class="tip down">' + esc(f.weeks) + ' weeks would need losing faster than is safe' + (!MALE && f.bf !== 'no' ? ' while breastfeeding' : '') + ', so the plan uses the safe pace instead.</div>';
       }
       pl.msgs.forEach(function (m) { html += '<div class="tip">' + esc(m) + '</div>'; });
       if (f.note) html += '<p class="small muted">This week: ' + esc(f.note) + '</p>';
@@ -750,11 +751,13 @@
       '<label class="field">How many weeks until you\'d like to notice a difference? (optional)<input id="fgWeeks" inputmode="numeric" value="' + esc(f.weeks) + '" placeholder="e.g. 12"></label>' +
       '<label class="field">Goal weight in ' + u + ' (optional)<input id="fgGoalW" inputmode="decimal" value="' + esc(f.goalKg ? Math.round(FD.fromKg(+f.goalKg, u) * 10) / 10 : '') + '"></label>' +
       '<label class="field">Outside your workouts, how active are your days?<select id="fgAct">' + opt(FD.TIERS, f.activity || 'low') + '</select></label>' +
-      '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>' +
-      '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a woman, 19 or older.</p>' +
+      (MALE ? '<label class="field">Your own daily calorie target (optional, e.g. the one in the meal planner)<input id="fgOwn" inputmode="numeric" value="' + esc(f.own || '') + '" placeholder="e.g. 2800"></label>'
+        : '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>') +
+      '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a ' + (MALE ? 'man' : 'woman') + ', 19 or older.</p>' +
       '<button class="btn" id="fgSave">Save goal</button></div>';
-    // planner link
-    html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
+    // planner link (Misty only: the planner sizes her share of dinner from these numbers)
+    if (MALE) html += '<h2>Meal planner</h2><div class="card"><p class="muted small">Your calorie target for the meal planner is set in the planner itself. This page does not send anything, so it cannot change Misty\'s portions.</p></div>';
+    else html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
       '<label class="field">Meal planner web address<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
       '<label class="field">Password (only if the planner has one)<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
       '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
@@ -772,17 +775,21 @@
       s.weighins = s.weighins.filter(function (x) { return x.date !== d; }); S.save(); if (window.Sync) Sync.push(); sendPlanner(); V.food();
     };
     $('#fgSave').onclick = function () {
-      var g = $('#fgGoal').value, bf = $('#fgBf').value;
-      if (!g || !bf) { toast('Please answer what you\'re working toward and the breastfeeding question.'); return; }
+      var g = $('#fgGoal').value, bf = MALE ? '' : $('#fgBf').value;
+      if (!g || (!MALE && !bf)) { toast(MALE ? 'Please choose what you\'re working toward.' : 'Please answer what you\'re working toward and the breastfeeding question.'); return; }
+      var own = MALE ? $('#fgOwn').value.replace(/[,\s]/g, '') : '';
+      if (own && !(+own >= 1000 && +own <= 6000)) { toast('Type your own target as calories a day, like 2800, or leave it blank.'); return; }
       var wk = $('#fgWeeks').value.trim(), gw = $('#fgGoalW').value.trim();
       if (wk && !(+wk >= 1 && +wk <= 104)) { toast('Weeks should be a number from 1 to 104, or blank.'); return; }
       var gkg = gw ? FD.toKg(gw, u) : '';
       if (gw && !(gkg > 25 && gkg < 250)) { toast('Type the goal weight in ' + u + ', or leave it blank.'); return; }
-      var reset = g !== f.goal || bf !== f.bf || $('#fgAct').value !== f.activity;
+      var reset = g !== f.goal || bf !== f.bf || $('#fgAct').value !== f.activity || (MALE && own !== String(f.own || ''));
       Object.assign(f, { goal: g, weeks: wk, goalKg: gkg ? Math.round(gkg * 100) / 100 : '', activity: $('#fgAct').value, bf: bf });
+      if (MALE) f.own = own;
       if (reset) { f.adj = 0; f.adjOn = ''; f.note = ''; f.since = td; }
       S.save(); if (window.Sync) Sync.push(); sendPlanner(); toast('Goal saved.'); V.food();
     };
+    if (MALE) return;
     $('#flSave').onclick = function () {
       var url = $('#flU').value.trim(), key = $('#flK').value;
       if (url && !FitLink.okUrl(url)) { $('#fitStat').textContent = 'That does not look like the meal planner\'s address (it should end in /exec).'; return; }
@@ -798,6 +805,7 @@
   // setup link from Drew: #/link/<planner address>. Saves the address, opens Food and tests the link.
   V.link = function (u) {
     var s = st();
+    if (S.who() !== 'misty') { toast('That setup link is for Misty. Tap your name in the menu, switch to Misty, then open the link again.'); location.replace('#/food'); return; }
     if (!window.FitLink || !FitLink.okUrl(u || '')) { toast('That setup link is not complete. Ask Drew to send it again.'); location.replace('#/food'); return; }
     s.settings.fitUrl = u; s.food.linkStatus = 'Testing the meal planner link…'; S.save();
     location.replace('#/food');
@@ -826,7 +834,7 @@
       '<h2>Screen</h2><label class="field" style="max-width:260px">Width of the left list<select id="lw"><option value="20">20% of the screen</option><option value="30">30%</option><option value="40">40%</option></select></label>' +
       '<button class="btn" id="saveS">Save settings</button>' +
       '<h2>Google Sheet copy</h2><div id="syncBox"></div>' +
-      '<h2>Backup</h2><p class="muted small">Save a backup file, or load one to move to a new phone.</p><div class="row"><button class="btn sec" id="exp">Save backup file</button><label class="btn sec">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>' +
+      '<h2>Backup</h2><p class="muted small">Save a backup of ' + esc(S.name()) + '\'s profile, or load one to move to a new phone.</p><div class="row"><button class="btn sec" id="exp">Save backup file</button><label class="btn sec">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>' +
       '<h2>Safety</h2><p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting. This app is a general fitness tool and gives no medical advice. The weight suggestions come from simple, fixed rules, not from a coach or a doctor.</p>' +
       '<h2>Credits and licenses</h2><ul class="small">' +
       '<li>Strength exercise pictures and steps: Everkinetic open exercise data by Greg Priday and contributors (everkinetic.com), licensed CC BY-SA 4.0. Pictures were resized and reduced to 16 shades; names lightly cleaned up. Full license notes are in LICENSES.txt.</li>' +
@@ -834,7 +842,7 @@
       '<li>Stretch and beginner move drawings, their steps, the muscle descriptions, the 3D body and the weight math: made for this app.</li>' +
       (window.Body3D && Body3D.credit ? '<li>' + esc(Body3D.credit) + '</li>' : '') +
       '<li>Strength estimate: the Epley formula (a long-published public formula).</li></ul><p class="small"><a href="LICENSES.txt">Read the full license notes</a></p>' +
-      '<h2>Start over</h2><button class="btn warn" id="wipe">Erase everything on this phone</button>';
+      '<h2>Start over</h2><button class="btn warn" id="wipe">Erase ' + esc(S.name()) + '\'s data</button>';
     $('#sx').value = p.experience || 'some'; $('#su').value = units(); $('#lw').value = String(s.settings.listWidth || 20);
     function numOrNull(v) { var n = parseFloat(v); return n > 0 ? n : null; }
     $('#saveS').onclick = function () {
@@ -851,26 +859,47 @@
     };
     $('#exp').onclick = function () {
       var blob = new Blob([JSON.stringify(st(), null, 1)], { type: 'application/json' }), a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'workouts-backup-' + today() + '.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      a.href = URL.createObjectURL(blob); a.download = 'workouts-backup-' + S.who() + '-' + today() + '.json'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     };
     $('#imp').onchange = function () {
       var f = this.files[0]; if (!f) return;
       var rd = new FileReader(); rd.onload = function () {
         var o; try { o = JSON.parse(rd.result); } catch (e) { alert('That file is not a backup from this app.'); return; }
         if (!S.validate(o)) { alert('That file is not a backup from this app.'); return; }
-        if (!confirm('Replace everything on this phone with this backup (' + o.logs.length + ' entries)?')) return;
+        if (!confirm('Replace everything in ' + S.name() + '\'s profile with this backup (' + o.logs.length + ' entries)? The other person\'s data is not touched.')) return;
         S.replace(o); toast('Backup loaded.'); route();
       }; rd.readAsText(f);
     };
-    $('#wipe').onclick = function () { if (confirm('Erase all workouts, plans and settings on this phone? This cannot be undone unless you saved a backup.') && confirm('Are you sure?')) { S.reset(); route(); } };
+    $('#wipe').onclick = function () { if (confirm('Erase all of ' + S.name() + '\'s workouts, plans and settings on this phone? The other person\'s data is not touched. This cannot be undone unless you saved a backup.') && confirm('Are you sure?')) { S.reset(); route(); } };
     if (window.Sync) Sync.renderSettings($('#syncBox')); else $('#syncBox').innerHTML = '<p class="muted small">Not available.</p>';
   };
+
+  // ---------- who is using the app ----------
+  // Shown when the app opens (unless "Always open as" is ticked) and from the name at the top of the menu.
+  function picker(switching) {
+    $('#app').classList.add('picking'); setList(null);
+    var cur = S.who(), always = S.always();
+    $('#main').innerHTML = '<div class="pick"><h1>Who\'s working out?</h1>' +
+      '<div class="pickrow">' + ['drew', 'misty'].map(function (id) { return '<button class="btn pickbtn' + (id === cur ? ' on' : '') + '" data-who="' + id + '">' + esc(S.people[id].name) + '</button>'; }).join('') + '</div>' +
+      '<p class="muted small">Each of you has your own routines, logs, settings and food numbers. Nothing is shared between the two.</p>' +
+      '<label class="small pickalw"><input type="checkbox" id="whoAlways"' + (always ? ' checked' : '') + '> Always open as this person on this phone</label>' +
+      (switching && cur ? '<p><a href="#/today">Back</a></p>' : '') + '</div>';
+    $('#main').onclick = function (e) {
+      var b = e.target.closest && e.target.closest('[data-who]'); if (!b) return;
+      S.pick(b.getAttribute('data-who'), $('#whoAlways').checked);
+      if (switching) location.replace(location.pathname + location.search + '#/today');
+      location.reload();
+    };
+  }
+  V.who = function () { picker(true); };
 
   // ---------- router ----------
   function go(h) { location.hash = '#/' + h; }
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
     closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
+    $('#app').classList.remove('picking');
+    if (!S.who()) { $('#rail').innerHTML = ''; picker(false); return; } // keeps the address (a setup link still works after picking)
     var parts = (location.hash.replace(/^#\/?/, '') || 'today').split('/').map(decodeURIComponent);
     var v = parts[0];
     var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food' }[v] || v;

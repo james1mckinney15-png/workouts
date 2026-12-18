@@ -14,6 +14,7 @@
   // force: send even if the same numbers went today
   function send(force) {
     var c = cfg(), f = S.get().food;
+    if (S.who() !== 'misty') return Promise.resolve(false); // the planner sizes Misty's portions; only her profile sends
     if (!c.url || !okUrl(c.url)) return Promise.resolve(false);
     var p = compute && compute(); if (!p) return Promise.resolve(false);
     if (!force && same(p, f.sent)) return Promise.resolve(true);
@@ -22,7 +23,7 @@
     return post(c.url, { kind: 'fit', key: c.key || '', t: p.t, m: p.m, p: p.p, d: p.d })
       .then(function (j) { if (!j || !j.ok) throw new Error(j && j.error || 'failed'); f.sent = p; f.sendPending = false; setStatus('Meal planner updated ' + new Date().toLocaleString() + ': ' + p.t.toLocaleString() + ' calories a day.'); return true; })
       .catch(function (e) { setStatus('Meal planner not updated yet (' + (navigator.onLine ? e.message : 'no signal') + '). It will try again.'); return false; })
-      .then(function (ok) { busy = false; try { localStorage.setItem('workout-app-v1', JSON.stringify(S.get())); } catch (x) {} return ok; });
+      .then(function (ok) { busy = false; S.persist(); return ok; });
   }
   function test(url, key) { return post(url, { kind: 'fit', action: 'ping', key: key || '' }); }
   window.addEventListener('online', function () { if (S.get().food.sendPending) send(true); });

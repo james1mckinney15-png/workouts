@@ -1,7 +1,28 @@
 // Saves everything on the phone (localStorage). Optional copy to her own Google Sheet (see sync.js).
 (function () {
   'use strict';
-  var KEY = 'workout-app-v1';
+  // Two people share the app: each has their own saved data on this phone.
+  // Misty keeps the original storage key, so everything she entered before profiles existed is still hers.
+  var PEOPLE = {
+    drew: { name: 'Drew', key: 'workout-app-v1-drew', draft: 'wk-draft-drew-' },
+    misty: { name: 'Misty', key: 'workout-app-v1', draft: 'wk-draft-' }
+  };
+  function box(store, k, v) {
+    try {
+      var b = window[store];
+      if (v === undefined) return b.getItem(k);
+      if (v === null) b.removeItem(k); else b.setItem(k, v);
+    } catch (e) { return null; }
+    return null;
+  }
+  // Who is using the app right now: picked when the app opens (kept until it is closed),
+  // or remembered on this phone if they ticked "Always open as ...".
+  var who = box('sessionStorage', 'wk-who');
+  if (!PEOPLE[who]) {
+    who = box('localStorage', 'wk-who-always');
+    if (PEOPLE[who]) box('sessionStorage', 'wk-who', who); else who = null;
+  }
+  var KEY = who ? PEOPLE[who].key : null;
   var FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // The plan is one routine per weekday: workouts[d] has id 'd'+d and days [d] (0 = Sunday).
   // Older plans (named workouts with several days) are copied onto each of their days.
@@ -50,6 +71,7 @@
   function cleanWeighins(a) { var by = {}; (Array.isArray(a) ? a : []).forEach(function (x) { if (x && /^\d{4}-\d\d-\d\d$/.test(x.date) && +x.kg > 20 && +x.kg < 300) by[x.date] = { date: x.date, kg: +x.kg }; }); return Object.keys(by).sort().map(function (k) { return by[k]; }); }
   function cleanSkips(a) { return Array.isArray(a) ? a.filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.date) && x.day >= 0 && x.day <= 6; }) : []; }
   function load() {
+    if (!KEY) return blank();
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (!s || typeof s !== 'object') return blank();
@@ -67,6 +89,7 @@
   var state = load();
   var listeners = [];
   function save() {
+    if (!KEY) return; // nobody picked yet: never write anything
     state.updated = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { alertOnce('Could not save on this phone. Storage may be full.'); }
     listeners.forEach(function (f) { try { f(state); } catch (e) {} });
@@ -90,8 +113,22 @@
     b.food = Object.assign(b.food, o.food && typeof o.food === 'object' ? o.food : {});
     state = b; save(); return true;
   }
+  // Writes the current state without touching the "updated" time (used by the Sheet copy and the meal planner link).
+  function persist() { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function pick(id, always) {
+    if (!PEOPLE[id]) return false;
+    box('sessionStorage', 'wk-who', id);
+    if (always) box('localStorage', 'wk-who-always', id);
+    else box('localStorage', 'wk-who-always', null);
+    return true;
+  }
   window.Store = {
     get: function () { return state; },
+    who: function () { return who; },
+    name: function () { return who ? PEOPLE[who].name : ''; },
+    people: PEOPLE, pick: pick, persist: persist,
+    always: function () { return box('localStorage', 'wk-who-always'); },
+    draftPrefix: function () { return who ? PEOPLE[who].draft : 'wk-draft-none-'; },
     DAYS_FULL: FULL, normPlan: normPlan,
     save: save, uid: uid, replace: replace, validate: validate, blank: blank,
     onChange: function (f) { listeners.push(f); },

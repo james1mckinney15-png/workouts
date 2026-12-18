@@ -1,6 +1,8 @@
 // Daily calorie and protein targets, worked out on the phone with fixed, published formulas. No AI, no paid service.
 // Sources (checked Dec 2026):
-// - Energy needs: NASEM 2023 Dietary Reference Intakes for Energy, adult women (estimated energy requirement by activity level).
+// - Energy needs: NASEM 2023 Dietary Reference Intakes for Energy, adults 19+ (estimated energy requirement by sex and
+//   activity level; men's and women's coefficients checked against Health Canada's copy of the 2023 equations).
+// - Men: no lower than 1,500 kcal/day (AHA/ACC/TOS 2013 obesity guideline: 1,500-1,800 kcal/day for men when losing).
 // - Breastfeeding: NASEM 2023 adds about 400 kcal/day for 0-6 months and 380 kcal/day for 7-12 months (CDC: 330-400).
 //   Eat at least 1,800 kcal/day and lose at most about 1 lb a week (Academy of Nutrition and Dietetics, La Leche League).
 //   Wait until the baby is 2 months old before trying to lose weight, so milk supply settles (La Leche League, KellyMom).
@@ -20,8 +22,18 @@
     active: { name: 'Active', a: 710.25, h: 6.54, w: 12.34 },
     very: { name: 'Very active', a: 511.83, h: 9.07, w: 12.56 }
   };
+  // Men 19+, NASEM 2023: EER = a - 10.83*age + h*cm + w*kg (same activity tiers)
+  var MTIERS = {
+    inactive: { a: 753.07, h: 6.50, w: 14.10 },
+    low: { a: 581.47, h: 8.30, w: 14.94 },
+    active: { a: 1004.82, h: 6.52, w: 15.91 },
+    very: { a: -517.88, h: 15.61, w: 19.11 }
+  };
   // Women 19+, NASEM 2023: EER = a - 7.01*age + h*cm + w*kg
-  function eer(age, cm, kg, tier) { var t = TIERS[tier] || TIERS.low; return t.a - 7.01 * age + t.h * cm + t.w * kg; }
+  function eer(age, cm, kg, tier, male) {
+    if (male) { var m = MTIERS[tier] || MTIERS.low; return m.a - 10.83 * age + m.h * cm + m.w * kg; }
+    var t = TIERS[tier] || TIERS.low; return t.a - 7.01 * age + t.h * cm + t.w * kg;
+  }
   var BF = {
     no: { name: 'No', add: 0, floor: 1200, maxKgWk: Infinity, hold: false },
     u2: { name: 'Yes, baby under 2 months', add: 400, floor: 1800, maxKgWk: 0, hold: true },
@@ -29,6 +41,7 @@
     m6to12: { name: 'Yes, baby 6 to 12 months', add: 380, floor: 1800, maxKgWk: 0.45, hold: false },
     over12: { name: 'Yes, baby over 1 year', add: 380, floor: 1800, maxKgWk: 0.45, hold: false }
   };
+  var MAN = { name: 'Man', add: 0, floor: 1500, maxKgWk: Infinity, hold: false };
   var GOALS = {
     lose: 'Lose weight',
     both: 'Lose some weight and get stronger',
@@ -98,8 +111,9 @@
     if (!(age >= 19 && age <= 80)) out.warn.push('Add your age in Settings (these formulas are for adults 19 and over).');
     if (!kg) out.warn.push('Add a weigh-in below.');
     if (out.warn.length) return out;
-    var bf = BF[f.bf] || BF.no, goal = GOALS[f.goal] ? f.goal : 'keep';
-    var maint = eer(age, cm, kg, f.activity) + bf.add;
+    var male = opt.sex === 'm';
+    var bf = male ? MAN : (BF[f.bf] || BF.no), goal = GOALS[f.goal] ? f.goal : 'keep';
+    var maint = eer(age, cm, kg, f.activity, male) + bf.add;
     var bmiKg = cm / 100 * cm / 100; // kg per BMI unit
     var noticeKg = 1.33 * bmiKg;
     var goalKg = parseFloat(f.goalKg) > 0 ? +f.goalKg : null;
@@ -126,6 +140,16 @@
     var raw = base + adj + guard;
     var target = Math.max(bf.floor, r50(raw));
     if (raw < bf.floor - 25) out.msgs.push('The plan is at its lowest safe level (' + bf.floor + ' calories a day). It will not go lower. If your weight still isn\'t moving, ask your doctor.');
+    var own = parseFloat(opt.own);
+    if (own > 0) {
+      target = Math.max(bf.floor, r50(own)); out.own = true;
+      // the pace and the time to notice a difference follow his own number
+      pace = Math.max(0, (maint - target) * 7 / KCAL_PER_KG);
+      if (out.noticeKg) out.weeksToNotice = pace > 0 ? Math.ceil(out.noticeKg / pace) : null;
+      out.realistic = true; guard = 0;
+      out.msgs = out.msgs.filter(function (m) { return !/protect your strength|It will not go lower/.test(m); }); // those were about the plan's own number
+      out.msgs.push(own < bf.floor - 25 ? 'Your own target is under the lowest safe level, so the plan uses ' + bf.floor.toLocaleString() + ' calories a day.' : 'Using your own daily target. The weekly check does not change it.');
+    }
     if (goal === 'strength') out.msgs.push('Strength usually goes up within 2 to 4 weeks of steady training. Muscle size changes show after about 4 to 12 weeks.');
     out.ok = true; out.goal = goal; out.kg = kg; out.cm = cm;
     out.maint = Math.round(maint); out.target = target; out.pace = pace; out.wantPace = wantPace; out.capKgWk = capKgWk;
@@ -154,7 +178,7 @@
   // What the meal planner gets: calories, maintenance and protein only. No weight, no goal.
   function forPlanner(pl, today) { return pl && pl.ok ? { v: 1, t: pl.target, m: pl.maint, p: pl.protein, d: today } : null; }
 
-  var api = { TIERS: TIERS, BF: BF, GOALS: GOALS, eer: eer, parseHeight: parseHeight, toKg: toKg, fromKg: fromKg, recentKg: recentKg, trend: trend, strength: strength, plan: plan, weekly: weekly, forPlanner: forPlanner, isoDay: isoDay };
+  var api = { TIERS: TIERS, MTIERS: MTIERS, MAN: MAN, BF: BF, GOALS: GOALS, eer: eer, parseHeight: parseHeight, toKg: toKg, fromKg: fromKg, recentKg: recentKg, trend: trend, strength: strength, plan: plan, weekly: weekly, forPlanner: forPlanner, isoDay: isoDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Food = api;
 })(typeof window !== 'undefined' ? window : globalThis);
