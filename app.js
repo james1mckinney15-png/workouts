@@ -54,7 +54,12 @@
   // ---------- menu ----------
   var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
   function renderRail(active) {
-    $('#rail').innerHTML = '<a href="#/who" class="who' + (active === 'who' ? ' on' : '') + '" title="Switch person"><span class="i" aria-hidden="true">👤</span>' + esc(S.name()) + '<small>Switch</small></a>' + MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('');
+    var cur = active === 'who' ? ['who', '👤', 'Switch person'] : MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
+    // Phone: one "Pages" button on top opens the person switch and the 9 pages as a 3-across grid. Computer: the left rail as before.
+    $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">' + esc(S.name()) + ' · ☰ Pages</span></button><div class="navlinks">' +
+      '<a href="#/who" class="who' + (active === 'who' ? ' on' : '') + '" title="Switch person"><span class="i" aria-hidden="true">👤</span>' + esc(S.name()) + '<small>Switch</small></a>' +
+      MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('') + '</div>';
+    $('#navBtn').onclick = function () { var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
   }
   function setWidth() { var w = +st().settings.listWidth || 20; document.documentElement.style.setProperty('--list', w + 'vw'); }
 
@@ -62,10 +67,17 @@
   function setList(html) {
     var app = $('#app');
     app.classList.remove('menu');
-    if (html == null) { app.classList.remove('has-list'); $('#list').innerHTML = ''; return; }
+    if (html == null) { app.classList.remove('has-list', 'listopen'); $('#list').innerHTML = ''; return; }
     app.classList.add('has-list');
-    $('#list').innerHTML = '<div class="lhead"><button type="button" id="menuBtn">☰ Menu</button><input id="lfind" type="search" placeholder="Find" aria-label="Find in list"></div>' + html;
+    $('#list').innerHTML = '<div class="lhead"><button type="button" id="menuBtn">☰ Menu</button><button type="button" id="listBtn" class="listbtn" aria-expanded="false"></button><input id="lfind" type="search" placeholder="Find" aria-label="Find in list"></div><div class="lbody">' + html + '</div>';
     $('#menuBtn').onclick = function () { app.classList.toggle('menu'); };
+    // Phone: the list folds under one button; open when nothing is picked yet, shut once a move is showing.
+    var picked = $('#list a.on'), n = $$('#list a[data-n]').length;
+    $('#listBtn').innerHTML = '<span class="lt">' + (picked ? esc(picked.firstChild.textContent) : 'Pick from the list') + '</span><span class="lc">' + n + ' ▾</span>';
+    app.classList.toggle('listopen', !picked);
+    $('#listBtn').setAttribute('aria-expanded', !picked);
+    $('#listBtn').onclick = function () { var o = app.classList.toggle('listopen'); this.setAttribute('aria-expanded', o); };
+    $('#list .lbody').onclick = function (e) { if (e.target.closest('a')) app.classList.remove('listopen'); };
     $('#lfind').oninput = function () {
       var q = this.value.trim().toLowerCase();
       $$('#list a[data-n]').forEach(function (a) { a.style.display = !q || a.getAttribute('data-n').indexOf(q) >= 0 ? '' : 'none'; });
@@ -223,7 +235,7 @@
     setList(listItems(items, base, id));
     var ex = id && BY[id];
     if (ex) { $('#main').innerHTML = exerciseHTML(ex); mountExercise(ex); }
-    else $('#main').innerHTML = '<h1>' + title + '</h1>' + (intro || '') + '<p class="muted">' + items.length + ' in the list. Pick one on the left to see how to do it.</p>';
+    else $('#main').innerHTML = '<h1>' + title + '</h1>' + (intro || '') + '<p class="muted">' + items.length + ' in the list. Pick one from the list to see how to do it.</p>';
   }
   V.workouts = function (id) { listPage('Workouts A–Z', WORKOUTS, 'workouts', id, '<p>Strength moves for every part of the body, in alphabetical order.</p>'); };
   V.stretches = function (id) { listPage('Stretches A–Z', STRETCHES, 'stretches', id, '<p>Gentle stretches, in alphabetical order. Ease in, breathe, and never bounce.</p>'); };
@@ -243,7 +255,7 @@
     var gg = G[g];
     $('#main').innerHTML = '<a class="small" href="#/body">‹ Body</a><h1>' + esc(gg.name) + '</h1><div class="muted small">' + (gg.type === 'tendon' ? 'Tendon' : gg.type === 'connective' ? 'Connective tissue' : 'Muscle') + '</div><p>' + esc(gg.desc) + '</p>' +
       (gg.related ? '<p class="muted small">The list also includes moves for ' + gg.related.map(gname).join(', ') + ', which work this area.</p>' : '') +
-      '<p class="muted">' + f.w.length + ' workouts and ' + f.s.length + ' stretches. Pick one on the left.</p>';
+      '<p class="muted">' + f.w.length + ' workouts and ' + f.s.length + ' stretches. Pick one from the list.</p>';
   };
 
   // Quick select: a well-rounded set for a general area.
@@ -831,17 +843,17 @@
       '<label class="field">Cable: lightest<input id="ecm" inputmode="decimal" value="' + esc(q.cable ? q.cable.min : '') + '" placeholder="5"></label><label class="field">Cable: step<input id="ecs" inputmode="decimal" value="' + esc(q.cable ? q.cable.step : '') + '" placeholder="5"></label></div>' +
       '<label class="field">Single weight plates (comma list)<input id="ep" value="' + esc((q.plates || []).join(', ')) + '" placeholder="10, 25"></label>' +
       '<label class="field">Bands, lightest first (comma list)<input id="eb" value="' + esc((q.bands || []).join(', ')) + '" placeholder="Yellow, Red, Green, Blue"></label>' +
-      '<h2>Screen</h2><label class="field" style="max-width:260px">Width of the left list<select id="lw"><option value="20">20% of the screen</option><option value="30">30%</option><option value="40">40%</option></select></label>' +
+      '<h2>Screen</h2><label class="field" style="max-width:260px">Width of the left list (wide screens; on a phone the list folds under a button)<select id="lw"><option value="20">20% of the screen</option><option value="30">30%</option><option value="40">40%</option></select></label>' +
       '<button class="btn" id="saveS">Save settings</button>' +
       '<h2>Google Sheet copy</h2><div id="syncBox"></div>' +
       '<h2>Backup</h2><p class="muted small">Save a backup of ' + esc(S.name()) + '\'s profile, or load one to move to a new phone.</p><div class="row"><button class="btn sec" id="exp">Save backup file</button><label class="btn sec">Load backup file<input type="file" id="imp" accept=".json,application/json" hidden></label></div>' +
       '<h2>Safety</h2><p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting. This app is a general fitness tool and gives no medical advice. The weight suggestions come from simple, fixed rules, not from a coach or a doctor.</p>' +
-      '<h2>Credits and licenses</h2><ul class="small">' +
+      '<details class="fold"><summary><h2>Credits and licenses</h2></summary><ul class="small">' +
       '<li>Strength exercise pictures and steps: Everkinetic open exercise data by Greg Priday and contributors (everkinetic.com), licensed CC BY-SA 4.0. Pictures were resized and reduced to 16 shades; names lightly cleaned up. Full license notes are in LICENSES.txt.</li>' +
       '<li>Front and back body map outlines: react-body-highlighter by GV79, MIT License (© 2020 GV79). Hip flexor, IT band and rotator cuff shapes were added for this app.</li>' +
       '<li>Stretch and beginner move drawings, their steps, the muscle descriptions, the 3D body and the weight math: made for this app.</li>' +
       (window.Body3D && Body3D.credit ? '<li>' + esc(Body3D.credit) + '</li>' : '') +
-      '<li>Strength estimate: the Epley formula (a long-published public formula).</li></ul><p class="small"><a href="LICENSES.txt">Read the full license notes</a></p>' +
+      '<li>Strength estimate: the Epley formula (a long-published public formula).</li></ul><p class="small"><a href="LICENSES.txt">Read the full license notes</a></p></details>' +
       '<h2>Start over</h2><button class="btn warn" id="wipe">Erase ' + esc(S.name()) + '\'s data</button>';
     $('#sx').value = p.experience || 'some'; $('#su').value = units(); $('#lw').value = String(s.settings.listWidth || 20);
     function numOrNull(v) { var n = parseFloat(v); return n > 0 ? n : null; }
@@ -904,6 +916,7 @@
     var v = parts[0];
     var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food' }[v] || v;
     if (!V[v]) { v = 'today'; railKey = 'today'; parts = ['today']; }
+    $('#app').classList.remove('navopen');
     renderRail(railKey);
     V[v](parts[1], parts[2]);
     $('#main').scrollTop = 0;
