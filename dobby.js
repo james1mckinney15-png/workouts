@@ -161,6 +161,12 @@
   DobbyLink.on(function (m) {
     if (m.t === '_up' || m.t === '_down') return;
     if (m.re) delete waiting[m.re];
+    // This phone's key belongs to Drew's Dobby app (the listener says so): drop it and show the link box.
+    if (m.t === 'wrongkey') { try { if (localStorage.getItem('mh-dobby-moved') === '1') { localStorage.setItem('mh-dobby-nocarry', localStorage.getItem('mh-dobby-key') || ''); localStorage.removeItem(CHAT); } localStorage.removeItem('mh-dobby-key'); localStorage.removeItem('mh-dobby-since'); localStorage.removeItem('mh-dobby-moved'); } catch (e) {} location.reload(); return; }
+    // First answer as Misty after the wk-mh-9 carry-over: bring her old chat along once.
+    if (m.t === 'tasks' && localStorage.getItem('mh-dobby-moved') === '1') {
+      try { if (!chat.length) chat = JSON.parse(localStorage.getItem('dobby-chat') || '[]').filter(function (c) { return c && c.x && !(c.w === 'dob' && /^Hello, Miss Misty! Dobby is so glad to meet you/.test(c.x)); }); localStorage.setItem('mh-dobby-moved', '2'); } catch (e) {}
+    }
     if (m.t === 'reply' && /^Hello, Miss Misty! Dobby is so glad to meet you/.test(m.text || '')) { draw(); return; } // old welcome from the PC: the page greets her itself now
     if (m.t === 'reply' || m.t === 'err' || m.t === 'note') chat.push({ w: 'dob', x: m.text, concept: m.concept || null });
     if (m.t === 'tasks') tasks = m.list || [];
