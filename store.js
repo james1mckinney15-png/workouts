@@ -1,10 +1,9 @@
 // Saves everything on the phone (localStorage). Optional copy to her own Google Sheet (see sync.js).
 (function () {
   'use strict';
-  // Two people share the app: each has their own saved data on this phone.
-  // Misty keeps the original storage key, so everything she entered before profiles existed is still hers.
+  // Misty's Health is Misty's own app. She keeps the original storage key, so everything she entered is still hers.
+  // (An old second profile's data under 'workout-app-v1-drew' is left untouched on the phone; the app no longer opens it.)
   var PEOPLE = {
-    drew: { name: 'Drew', key: 'workout-app-v1-drew', draft: 'wk-draft-drew-' },
     misty: { name: 'Misty', key: 'workout-app-v1', draft: 'wk-draft-' }
   };
   function box(store, k, v) {
@@ -17,11 +16,7 @@
   }
   // Who is using the app right now: picked when the app opens (kept until it is closed),
   // or remembered on this phone if they ticked "Always open as ...".
-  var who = box('sessionStorage', 'wk-who');
-  if (!PEOPLE[who]) {
-    who = box('localStorage', 'wk-who-always');
-    if (PEOPLE[who]) box('sessionStorage', 'wk-who', who); else who = null;
-  }
+  var who = 'misty';
   var KEY = who ? PEOPLE[who].key : null;
   var FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // The plan is one routine per weekday: workouts[d] has id 'd'+d and days [d] (0 = Sunday).

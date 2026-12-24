@@ -1,6 +1,6 @@
 {
-  "name": "Workouts",
-  "short_name": "Workouts",
+  "name": "Misty's Health",
+  "short_name": "Misty's Health",
   "start_url": "./index.html#/today",
   "scope": "./",
   "display": "standalone",

@@ -52,12 +52,11 @@
   function onLeave(f) { cleanups.push(f); }
 
   // ---------- menu ----------
-  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
+  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['dobby', '🧝', 'Dobby'], ['settings', '⚙️', 'Settings']];
   function renderRail(active) {
-    var cur = active === 'who' ? ['who', '👤', 'Switch person'] : MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
-    // Phone: one "Pages" button on top opens the person switch and the 9 pages as a 3-across grid. Computer: the left rail as before.
-    $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">' + esc(S.name()) + ' · ☰ Pages</span></button><div class="navlinks">' +
-      '<a href="#/who" class="who' + (active === 'who' ? ' on' : '') + '" title="Switch person"><span class="i" aria-hidden="true">👤</span>' + esc(S.name()) + '<small>Switch</small></a>' +
+    var cur = MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
+    // Phone: one "Pages" button on top opens the pages as a 3-across grid. Computer: the left rail as before.
+    $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Pages</span></button><div class="navlinks">' +
       MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('') + '</div>';
     $('#navBtn').onclick = function () { var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
   }
@@ -878,32 +877,18 @@
       var rd = new FileReader(); rd.onload = function () {
         var o; try { o = JSON.parse(rd.result); } catch (e) { alert('That file is not a backup from this app.'); return; }
         if (!S.validate(o)) { alert('That file is not a backup from this app.'); return; }
-        if (!confirm('Replace everything in ' + S.name() + '\'s profile with this backup (' + o.logs.length + ' entries)? The other person\'s data is not touched.')) return;
+        if (!confirm('Replace everything in ' + S.name() + '\'s profile with this backup (' + o.logs.length + ' entries)?')) return;
         S.replace(o); toast('Backup loaded.'); route();
       }; rd.readAsText(f);
     };
-    $('#wipe').onclick = function () { if (confirm('Erase all of ' + S.name() + '\'s workouts, plans and settings on this phone? The other person\'s data is not touched. This cannot be undone unless you saved a backup.') && confirm('Are you sure?')) { S.reset(); route(); } };
+    $('#wipe').onclick = function () { if (confirm('Erase all of ' + S.name() + '\'s workouts, plans and settings on this phone? This cannot be undone unless you saved a backup.') && confirm('Are you sure?')) { S.reset(); route(); } };
     if (window.Sync) Sync.renderSettings($('#syncBox')); else $('#syncBox').innerHTML = '<p class="muted small">Not available.</p>';
   };
 
-  // ---------- who is using the app ----------
-  // Shown when the app opens (unless "Always open as" is ticked) and from the name at the top of the menu.
-  function picker(switching) {
-    $('#app').classList.add('picking'); setList(null);
-    var cur = S.who(), always = S.always();
-    $('#main').innerHTML = '<div class="pick"><h1>Who\'s working out?</h1>' +
-      '<div class="pickrow">' + ['drew', 'misty'].map(function (id) { return '<button class="btn pickbtn' + (id === cur ? ' on' : '') + '" data-who="' + id + '">' + esc(S.people[id].name) + '</button>'; }).join('') + '</div>' +
-      '<p class="muted small">Each of you has your own routines, logs, settings and food numbers. Nothing is shared between the two.</p>' +
-      '<label class="small pickalw"><input type="checkbox" id="whoAlways"' + (always ? ' checked' : '') + '> Always open as this person on this phone</label>' +
-      (switching && cur ? '<p><a href="#/today">Back</a></p>' : '') + '</div>';
-    $('#main').onclick = function (e) {
-      var b = e.target.closest && e.target.closest('[data-who]'); if (!b) return;
-      S.pick(b.getAttribute('data-who'), $('#whoAlways').checked);
-      if (switching) location.replace(location.pathname + location.search + '#/today');
-      location.reload();
-    };
-  }
-  V.who = function () { picker(true); };
+  // ---------- Dobby: chat with the helper on the family PC (dobby.js does the work) ----------
+  V.dobby = function () { setList(null); if (window.DobbyPage) DobbyPage.render($('#main'), toast); else $('#main').innerHTML = '<p class="muted">Dobby did not load. Check your signal.</p>'; };
+  // install link from Drew: #/key/<key> links this phone to Dobby, then opens the Dobby page
+  V.key = function (k) { if (window.DobbyLink && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyLink.setKey(k); DobbyLink.start(); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
 
   // ---------- router ----------
   function go(h) { location.hash = '#/' + h; }
@@ -911,10 +896,9 @@
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
     closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
     $('#app').classList.remove('picking');
-    if (!S.who()) { $('#rail').innerHTML = ''; picker(false); return; } // keeps the address (a setup link still works after picking)
     var parts = (location.hash.replace(/^#\/?/, '') || 'today').split('/').map(decodeURIComponent);
     var v = parts[0];
-    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food' }[v] || v;
+    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby' }[v] || v;
     if (!V[v]) { v = 'today'; railKey = 'today'; parts = ['today']; }
     $('#app').classList.remove('navopen');
     renderRail(railKey);
