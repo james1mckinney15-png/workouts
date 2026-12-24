@@ -860,7 +860,8 @@
       '<li>Stretch and beginner move drawings, their steps, the muscle descriptions, the 3D body and the weight math: made for this app.</li>' +
       (window.Body3D && Body3D.credit ? '<li>' + esc(Body3D.credit) + '</li>' : '') +
       '<li>Strength estimate: the Epley formula (a long-published public formula).</li></ul><p class="small"><a href="LICENSES.txt">Read the full license notes</a></p></details>' +
-      '<h2>Start over</h2><button class="btn warn" id="wipe">Erase ' + esc(S.name()) + '\'s data</button>';
+      '<h2>Start over</h2><button class="btn warn" id="wipe">Erase ' + esc(S.name()) + '\'s data</button>' +
+      '<p class="muted small">Version <span data-app-version></span></p>';
     $('#sx').value = p.experience || 'some'; $('#su').value = units(); $('#lw').value = String(s.settings.listWidth || 20);
     function numOrNull(v) { var n = parseFloat(v); return n > 0 ? n : null; }
     $('#saveS').onclick = function () {
