@@ -5,7 +5,7 @@
   // Replies come from ntfy.sh (subscribing works from a web page). Sending goes to the Dobby relay (Apps Script web app),
   // because ntfy.sh refuses posts from other websites. RELAY is the relay's /exec address (not a secret).
   var RELAY = 'https://script.google.com/macros/s/AKfycbzFafMYpkfeOdRrn2qVI7JB-MuIhx5HUsZ4pAWP3w1j4PA0BQB4un7rxCTuNAW78WCm/exec';
-  var NTFY = 'https://ntfy.sh', KEY = 'dobby-key', SINCE = 'dobby-since', SEEN = 'dobby-seen';
+  var NTFY = 'https://ntfy.sh', KEY = 'mh-dobby-key', SINCE = 'mh-dobby-since', SEEN = 'mh-dobby-seen';   // mh-: Drew's Dobby app shares this origin and uses dobby-key
   var w = null, es = null, handlers = [], seen = {};
   try { (JSON.parse(localStorage.getItem(SEEN) || '[]')).forEach(function (s) { seen[s] = 1; }); } catch (e) {}
   function remember(sig) { seen[sig] = 1; var a = Object.keys(seen); if (a.length > 300) { a = a.slice(-200); seen = {}; a.forEach(function (s) { seen[s] = 1; }); } try { localStorage.setItem(SEEN, JSON.stringify(a)); } catch (e) {} }

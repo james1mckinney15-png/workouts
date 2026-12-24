@@ -1,9 +1,10 @@
-// Dobby page (home screen of Misty's app, named Dobby): chat with Dobby (the helper on the family PC), OK his plain-words plans, see her tasks, put changes live or undo.
+// Dobby page (home screen of Misty's app, named Dobby): chat with Dobby (the helper on the family PC), OK his plain-words plans. No requests menu and no put-live/undo here: those are Drew's, in his Dobby app.
 // Traffic goes through link.js (sealed with wire.js). The key comes from Drew's install link (#/key/<key>) and stays on this phone.
 (function () {
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  var CHAT = 'dobby-chat', RECENT = 'dobby-greet-recent', chat = [], tasks = [], waiting = {}, root = null, toast = function () {};
+  // Storage names start with mh- so they never mix with Drew's Dobby app, which shares this github.io origin (same localStorage).
+  var CHAT = 'mh-dobby-chat', RECENT = 'mh-dobby-greet-recent', chat = [], tasks = [], waiting = {}, root = null, toast = function () {};
   var openAt = 0, showOld = false, greet = '';
   try { chat = JSON.parse(localStorage.getItem(CHAT) || '[]'); } catch (e) {}
   // Old builds saved a welcome from the PC on every open; those are greetings, not her talks, so they are dropped.
@@ -80,8 +81,8 @@
     try { localStorage.setItem(RECENT, JSON.stringify(seen)); } catch (e) {}
     return GREET[n];
   }
-  try { tasks = JSON.parse(localStorage.getItem('dobby-tasks') || '[]'); } catch (e) {}
-  function save() { chat = chat.slice(-80); try { localStorage.setItem(CHAT, JSON.stringify(chat)); localStorage.setItem('dobby-tasks', JSON.stringify(tasks)); } catch (e) {} }
+  try { tasks = JSON.parse(localStorage.getItem('mh-dobby-tasks') || '[]'); } catch (e) {}
+  function save() { chat = chat.slice(-80); try { localStorage.setItem(CHAT, JSON.stringify(chat)); localStorage.setItem('mh-dobby-tasks', JSON.stringify(tasks)); } catch (e) {} }
   var WORD = { waiting: 'In line', held: 'Waiting for Drew', building: 'Dobby is building it', ready: 'Ready to look over', done: 'Done', live: 'Live', undone: 'Undone', stuck: 'Stuck, Drew is told', refused: 'Not this time' };
   function send(o) { return DobbyLink.send(o).catch(function () { toast('Not sent. Check your signal.'); throw new Error('x'); }); }
 
@@ -97,31 +98,21 @@
     return '<div class="elc-card' + (act ? ' needs' : '') + '"><b>' + esc(c.concept.title) + '</b><div class="small">' + br(c.concept.plain) + '</div>' +
       (c.done ? '<div class="elc-note">' + esc(c.done) + '</div>' : act ? '<button data-yes="' + i + '">Yes, do it</button><button class="sec" data-fix="' + i + '">Change it</button>' : '') + '</div>';
   }
-  function taskCard(t) {
-    var b = t.s === 'ready' ? '<div class="small">' + esc(t.say) + '</div><button data-live="' + t.id + '">Put live</button>'
-      : t.s === 'live' ? '<button class="sec" data-undo="' + t.id + '">Undo</button>' : '';
-    return '<div class="elc-card' + (t.s === 'ready' ? ' needs' : '') + '"><b>' + esc(t.title) + '</b><span class="small">' + esc(WORD[t.s] || t.s) + '</span>' + b + '</div>';
-  }
+  // Earlier talk only. The requests list, put live and undo are Drew's (his Dobby app), never shown here.
+  // An idea she has not OK'd yet keeps its Yes / Change buttons in the talk.
   function historyHtml() {
-    var ot = openTasks(), pe = pending(), h = '';
-    if (ot.length) h += '<h3>Your requests</h3>' + ot.map(taskCard).join('');
-    if (pe.length) h += '<h3>Ideas waiting for your OK</h3>' + pe.map(function (i) { return conceptCard(chat[i], i, true); }).join('');
-    h += '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
-      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (c.concept ? conceptCard(c, i, false) : '');
+    return '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
+      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (c.concept ? conceptCard(c, i, !c.done) : '');
     }).join('') : '<div class="empty">Nothing said yet.</div>');
-    return h;
   }
   function onSend(t) {
     send({ t: 'chat', text: t }).then(function (id) { chat.push({ w: 'me', x: t }); waiting[id] = Date.now(); save(); setTimeout(draw, WAIT_MS + 50); draw(); },
       function () { if (ec && !ec.textarea.value) ec.textarea.value = t; });
   }
   function onCards(e) {
-    if (e.target.closest('[data-req]')) { ec.openHistory(); return; }
-    var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]'), l = e.target.closest('[data-live]'), u = e.target.closest('[data-undo]');
+    var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]');
     if (y) { var c = chat[+y.getAttribute('data-yes')]; y.disabled = true; send({ t: 'yes', concept: c.concept.id }).then(function (id) { c.done = 'Sent to Dobby.'; waiting[id] = Date.now(); save(); draw(); }, function () { y.disabled = false; }); }
     if (f) { ec.closeHistory(); ec.textarea.placeholder = 'Tell Dobby what to change'; ec.textarea.focus(); }
-    if (l) { l.disabled = true; send({ t: 'live', task: l.getAttribute('data-live') }).then(function (id) { waiting[id] = Date.now(); draw(); }, function () { l.disabled = false; }); }
-    if (u) { u.disabled = true; send({ t: 'undo', task: u.getAttribute('data-undo') }).then(function (id) { waiting[id] = Date.now(); draw(); }, function () { u.disabled = false; }); }
   }
   function mountChat() {
     app().classList.add('elfon');
@@ -130,10 +121,9 @@
     ec.root.addEventListener('click', onCards);
   }
   function update() {
-    var ot = openTasks(), pe = pending(), b = busy();
+    var ot = openTasks(), b = busy();
     ec.setMode(b || ot.some(function (t) { return t.s === 'building'; }) ? 'work' : 'idle');
-    var n = ot.length + pe.length, hot = pe.length || ot.some(function (t) { return t.s === 'ready'; });
-    ec.controls(n ? '<button type="button" data-req="1"' + (hot ? ' class="hot"' : '') + '>Requests (' + n + ')</button>' : '');
+    ec.controls('');   // no requests button in her app
     var lastMe = ''; for (var j = chat.length - 1; j >= 0; j--) if (chat[j].w === 'me') { lastMe = chat[j].x; break; }
     ec.last(lastMe, 'Your last message shows here. Tap for earlier talk.');
     var di = -1; for (var i = chat.length - 1; i >= openAt; i--) if (chat[i].w === 'dob') { di = i; break; }
