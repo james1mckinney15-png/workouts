@@ -1,5 +1,5 @@
 // Bump VERSION on every release. Keeps a copy of the app on the phone for use with no signal.
-const VERSION = 'wk-mh-12';
+const VERSION = 'wk-mh-13';
 const OWN = /^wk-/;   // this app's caches; other apps on this github.io origin (Dobby, VibeCad) keep theirs
 const FILES = ["LICENSES.txt", "app.css", "app.js", "body3d.js", "data-body.js", "data-exercises.js", "data-extra.js", "data-map.js", "dobby.js", "elf-lab.js", "engine.js", "figure.js", "fitlink.js", "food.js", "icon-180.png", "icon-192-maskable.png", "icon-192.png", "icon-48.png", "icon-512-maskable.png", "icon-512.png", "index.html", "link.js", "manifest.webmanifest", "pics-0.bin", "pics-1.bin", "pics-2.bin", "pics-3.bin", "pics-4.bin", "pics-5.bin", "pics-6.bin", "pics.js", "store.js", "sync.js", "ver.js", "wire.js"];
 const WAIT = 2500;    // a page open waits this long for the network, then starts from the saved copy
@@ -7,8 +7,18 @@ let fastUntil = 0;    // while set, app code for this open also comes from the s
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(['./'].concat(FILES).map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
+// A phone coming from a copy older than POPUP_FROM has no update popup yet (and maybe the old "not linked" bug), so it is
+// moved to this version once, at once. From POPUP_FROM on, ver.js asks Yes / No before a clean reinstall.
+const POPUP_FROM = 13;
+const num = k => +(/(\d+)$/.exec(k) || [0, 0])[1];
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => OWN.test(k) && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  // The reload runs after activation ends: page loads wait for an activating worker, so waiting on them here would deadlock.
+  const p = caches.keys().then(ks => {
+    const old = ks.filter(k => OWN.test(k) && k !== VERSION);
+    return Promise.all(old.map(k => caches.delete(k))).then(() => self.clients.claim()).then(() => old.some(k => num(k) < POPUP_FROM));
+  });
+  e.waitUntil(p);
+  p.then(move => move && self.clients.matchAll({ type: 'window' }).then(cs => cs.forEach(c => c.navigate(c.url).catch(() => {})))).catch(() => {});
 });
 self.addEventListener('message', e => { if (e.data && e.data.type === 'version' && e.ports[0]) e.ports[0].postMessage(VERSION); }); // page's version label and Update ready notice (ver.js)
 function save(req, r) { if (r && r.ok) { const c = r.clone(); caches.open(VERSION).then(ch => ch.put(req, c)); } return r; }
@@ -16,6 +26,7 @@ function saved(req) { return caches.match(req, { ignoreSearch: true }); }
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // the Google Sheet copy always goes to the network
+  if (u.searchParams.has('live')) return;   // ver.js reads the live sw.js; never from or into the saved copy
   // App code (page, scripts, styles) comes from the network first so a phone never runs an old copy
   // (an old copy once dropped the install link's key); the saved copy is used with no signal or a slow one. Pictures stay cache-first.
   if (e.request.mode === 'navigate') {
