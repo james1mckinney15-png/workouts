@@ -1,4 +1,4 @@
-// Dobby page (home screen of Misty's app, named Dobby): chat with Dobby (the helper on the family PC), OK his plain-words plans. No requests menu and no put-live/undo here: those are Drew's, in his Dobby app.
+// Dobby page (home screen of Misty's app, named Dobby): chat with Dobby (the helper on the family PC), OK his plain-words plans, see her jobs and undo her own changes once live. Ordering and OKs outside her apps are Drew's, in his Dobby app.
 // Traffic goes through link.js (sealed with wire.js). The key comes from Drew's install link (#/key/<key>) and stays on this phone.
 (function () {
   'use strict';
@@ -98,10 +98,18 @@
     return '<div class="elc-card' + (act ? ' needs' : '') + '"><b>' + esc(c.concept.title) + '</b><div class="small">' + br(c.concept.plain) + '</div>' +
       (c.done ? '<div class="elc-note">' + esc(c.done) + '</div>' : act ? '<button data-yes="' + i + '">Yes, do it</button><button class="sec" data-fix="' + i + '">Change it</button>' : '') + '</div>';
   }
-  // Earlier talk only. The requests list, put live and undo are Drew's (his Dobby app), never shown here.
+  // Her jobs (Undo on her own changes once live), then earlier talk. Ordering and OKs outside her apps are Drew's (his Dobby app).
   // An idea she has not OK'd yet keeps its Yes / Change buttons in the talk.
+  var WORD = { waiting: 'in line', held: 'waits for Drew', building: 'Dobby is building it', ready: 'built, going live', done: 'done', stuck: 'stuck, Drew will look', live: 'live', undone: 'put back', refused: 'not done' };
+  function jobsHtml() {
+    var a = tasks.slice(-8).reverse(); if (!a.length) return '';
+    return '<h3>Your jobs</h3>' + a.map(function (t) {
+      return '<div class="elc-card"><b>' + esc(t.title) + '</b> <span class="small">' + esc(WORD[t.s] || t.s) + '</span>' + (t.say ? '<div class="small">' + esc(t.say) + '</div>' : '') +
+        (t.undo ? '<button class="sec" data-undo="' + esc(t.id) + '">Undo</button>' : '') + '</div>';
+    }).join('');
+  }
   function historyHtml() {
-    return '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
+    return jobsHtml() + '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
       return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (c.concept ? conceptCard(c, i, !c.done) : '');
     }).join('') : '<div class="empty">Nothing said yet.</div>');
   }
@@ -110,7 +118,8 @@
       function () { if (ec && !ec.textarea.value) ec.textarea.value = t; });
   }
   function onCards(e) {
-    var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]');
+    var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]'), u = e.target.closest('[data-undo]');
+    if (u) { u.disabled = true; send({ t: 'undo', task: u.getAttribute('data-undo') }).then(function () { toast('Dobby will put it back.'); }, function () { u.disabled = false; }); }
     if (y) { var c = chat[+y.getAttribute('data-yes')]; y.disabled = true; send({ t: 'yes', concept: c.concept.id }).then(function (id) { c.done = 'Sent to Dobby.'; waiting[id] = Date.now(); save(); draw(); }, function () { y.disabled = false; }); }
     if (f) { ec.closeHistory(); ec.textarea.placeholder = 'Tell Dobby what to change'; ec.textarea.focus(); }
   }
@@ -125,7 +134,7 @@
     ec.setMode(b || ot.some(function (t) { return t.s === 'building'; }) ? 'work' : 'idle');
     ec.controls('');   // no requests button in her app
     var lastMe = ''; for (var j = chat.length - 1; j >= 0; j--) if (chat[j].w === 'me') { lastMe = chat[j].x; break; }
-    ec.last(lastMe, 'Your last message shows here. Tap for earlier talk.');
+    ec.last(lastMe, 'Your last message shows here. Tap for your jobs and earlier talk.');
     var di = -1; for (var i = chat.length - 1; i >= openAt; i--) if (chat[i].w === 'dob') { di = i; break; }
     var key, html;
     if (b) { key = 'dots'; html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; }
