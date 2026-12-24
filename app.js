@@ -904,7 +904,18 @@
     renderRail(railKey);
     V[v](parts[1], parts[2]);
     $('#main').scrollTop = 0;
+    // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
+    var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter');
   }
+  // short buzz on Android when a page or tab is picked (no-op elsewhere)
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#rail a, .navbtn, .listbtn')) buzz(); }, true);
+  // Esc closes the open sheet or menu (never while typing)
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) return;
+    if (!$('#sheet').hidden) closeSheet(); else $('#app').classList.remove('navopen', 'listopen', 'menu');
+  });
+  $('#main').addEventListener('animationend', function (e) { if (e.target === this) this.classList.remove('enter'); });
   window.addEventListener('hashchange', route);
   setWidth();
   route();
