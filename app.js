@@ -52,8 +52,15 @@
   function onLeave(f) { cleanups.push(f); }
 
   // ---------- menu ----------
-  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['dobby', '🧝', 'Dobby'], ['settings', '⚙️', 'Settings']];
+  var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
   function renderRail(active) {
+    if (active === 'dobby') {
+      // Dobby chat is the first screen: only a small three-line button, which opens every health page.
+      $('#rail').innerHTML = '<button type="button" class="dmenubtn" id="navBtn" aria-expanded="false" aria-label="Health pages"><span></span><span></span><span></span></button><div class="navlinks">' +
+        MENU.map(function (m) { return '<a href="#/' + m[0] + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('') + '</div>';
+      $('#navBtn').onclick = function (e) { e.stopPropagation(); var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
+      return;
+    }
     var cur = MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
     // Phone: one "Pages" button on top opens the pages as a 3-across grid. Computer: the left rail as before.
     $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Pages</span></button><div class="navlinks">' +
@@ -896,10 +903,11 @@
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
     closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
     $('#app').classList.remove('picking');
-    var parts = (location.hash.replace(/^#\/?/, '') || 'today').split('/').map(decodeURIComponent);
+    var parts = (location.hash.replace(/^#\/?/, '') || 'dobby').split('/').map(decodeURIComponent);
     var v = parts[0];
     var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby' }[v] || v;
-    if (!V[v]) { v = 'today'; railKey = 'today'; parts = ['today']; }
+    if (!V[v]) { v = 'dobby'; railKey = 'dobby'; parts = ['dobby']; }
+    $('#app').classList.toggle('dobbymode', railKey === 'dobby');
     $('#app').classList.remove('navopen');
     renderRail(railKey);
     V[v](parts[1], parts[2]);
@@ -916,6 +924,24 @@
     if (!$('#sheet').hidden) closeSheet(); else $('#app').classList.remove('navopen', 'listopen', 'menu');
   });
   $('#main').addEventListener('animationend', function (e) { if (e.target === this) this.classList.remove('enter'); });
+  // Health pages: round elf-face button bottom right (where the thumb sits for backspace) goes back to the Dobby chat.
+  (function () {
+    var HEAD = ['........CP......', '......CCCC......', '.....CCCCCC.....', 's...SSSSSSSS...s', 'ss.SSSSSSSSSS.ss', '.sSSSWWSSWWSSSs.', '..sSSWKSSWKSSs..', '....SSSSSSSS....', '.....SSmmSS.....', '......SSSS......'];
+    var PAL = { C: '#d0562a', P: '#ffd84a', S: '#9cc97a', s: '#6f9d55', W: '#f4f4f4', K: '#1a1a1a', m: '#7a2b2b' };
+    var r = '';
+    HEAD.forEach(function (row, y) { row.split('').forEach(function (ch, x) { if (PAL[ch]) r += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02" fill="' + PAL[ch] + '"/>'; }); });
+    var b = document.createElement('a');
+    b.id = 'elfBtn'; b.href = '#/dobby'; b.setAttribute('aria-label', 'Back to Dobby'); b.title = 'Back to Dobby';
+    b.innerHTML = '<svg viewBox="0 -2 16 14" width="38" height="33" aria-hidden="true" shape-rendering="crispEdges">' + r + '</svg>';
+    b.addEventListener('click', buzz);
+    document.body.appendChild(b);
+    // keep it off the keyboard: hide while she types in a box
+    function typing(el) { return el && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/.test(el.type))); }
+    document.addEventListener('focusin', function (e) { document.body.classList.toggle('typing', typing(e.target)); });
+    document.addEventListener('focusout', function () { setTimeout(function () { document.body.classList.toggle('typing', typing(document.activeElement)); }, 50); });
+  })();
+  // tap outside the open Dobby menu closes it
+  document.addEventListener('click', function (e) { var a = $('#app'); if (a.classList.contains('dobbymode') && a.classList.contains('navopen') && !e.target.closest('#rail')) a.classList.remove('navopen'); });
   window.addEventListener('hashchange', route);
   setWidth();
   route();

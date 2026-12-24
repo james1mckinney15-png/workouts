@@ -1,4 +1,4 @@
-// Dobby page in Misty's Health: chat with Dobby (the helper on the family PC), OK his plain-words plans, see her tasks, put changes live or undo.
+// Dobby page (home screen of Misty's app, named Dobby): chat with Dobby (the helper on the family PC), OK his plain-words plans, see her tasks, put changes live or undo.
 // Traffic goes through link.js (sealed with wire.js). The key comes from Drew's install link (#/key/<key>) and stays on this phone.
 (function () {
   'use strict';
