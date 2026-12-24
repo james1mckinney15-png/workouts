@@ -14,7 +14,7 @@
     if (!root || !document.body.contains(root)) return;
     if (!DobbyLink.key()) { root.innerHTML = '<h1>Dobby</h1><div class="card"><p>Dobby is not linked to this phone yet. Open the link Drew sent you, once, and Dobby will be here.</p></div>'; return; }
     var open = tasks.filter(function (t) { return t.s !== 'undone' && t.s !== 'refused'; }).slice(-6);
-    var h = '<h1>Dobby, at your service</h1>' +
+    var h = '<h1>Dobby</h1>' +
       (open.length ? '<h2>Your requests</h2>' + open.map(function (t) {
         var b = t.s === 'ready' ? '<p class="small">' + esc(t.say) + '</p><button class="btn sm" data-live="' + t.id + '">Put live</button>'
           : t.s === 'live' ? '<button class="btn sm sec" data-undo="' + t.id + '">Undo</button>' : '';
