@@ -1,7 +1,7 @@
 // Bump VERSION on every release. Keeps a copy of the app on the phone for use with no signal.
-const VERSION = 'wk-mh-7';
+const VERSION = 'wk-mh-8';
 const OWN = /^wk-/;   // this app's caches; other apps on this github.io origin (Dobby, VibeCad) keep theirs
-const FILES = ["LICENSES.txt", "app.css", "app.js", "body3d.js", "data-body.js", "data-exercises.js", "data-extra.js", "data-map.js", "dobby.js", "engine.js", "figure.js", "fitlink.js", "food.js", "icon-180.png", "icon-192-maskable.png", "icon-192.png", "icon-48.png", "icon-512-maskable.png", "icon-512.png", "index.html", "link.js", "manifest.webmanifest", "pics-0.bin", "pics-1.bin", "pics-2.bin", "pics-3.bin", "pics-4.bin", "pics-5.bin", "pics-6.bin", "pics.js", "store.js", "sync.js", "wire.js"];
+const FILES = ["LICENSES.txt", "app.css", "app.js", "body3d.js", "data-body.js", "data-exercises.js", "data-extra.js", "data-map.js", "dobby.js", "elf-lab.js", "engine.js", "figure.js", "fitlink.js", "food.js", "icon-180.png", "icon-192-maskable.png", "icon-192.png", "icon-48.png", "icon-512-maskable.png", "icon-512.png", "index.html", "link.js", "manifest.webmanifest", "pics-0.bin", "pics-1.bin", "pics-2.bin", "pics-3.bin", "pics-4.bin", "pics-5.bin", "pics-6.bin", "pics.js", "store.js", "sync.js", "wire.js"];
 const WAIT = 2500;    // a page open waits this long for the network, then starts from the saved copy
 let fastUntil = 0;    // while set, app code for this open also comes from the saved copy, so files never mix versions
 self.addEventListener('install', e => {

@@ -85,9 +85,76 @@
   var WORD = { waiting: 'In line', held: 'Waiting for Drew', building: 'Dobby is building it', ready: 'Ready to look over', done: 'Done', live: 'Live', undone: 'Undone', stuck: 'Stuck, Drew is told', refused: 'Not this time' };
   function send(o) { return DobbyLink.send(o).catch(function () { toast('Not sent. Check your signal.'); throw new Error('x'); }); }
 
+  // Chat screen = elf lab scene (elf-lab.js ElfChat): Dobby's reply is a bubble on the elf, her last message in a strip, prompt bar below.
+  var ec = null, bubKey = '', WAIT_MS = 300000;
+  function br(s) { return esc(s).replace(/\n/g, '<br>'); }
+  function app() { return document.getElementById('app'); }
+  function onPage() { return root && document.body.contains(root) && app() && app().classList.contains('dobbymode'); }
+  function busy() { var n = Date.now(), k; for (k in waiting) if (n - waiting[k] < WAIT_MS) return true; return false; }
+  function openTasks() { return tasks.filter(function (t) { return t.s !== 'undone' && t.s !== 'refused'; }).slice(-6); }
+  function pending() { var a = []; chat.forEach(function (c, i) { if (c.concept && !c.done) a.push(i); }); return a; }
+  function conceptCard(c, i, act) {
+    return '<div class="elc-card' + (act ? ' needs' : '') + '"><b>' + esc(c.concept.title) + '</b><div class="small">' + br(c.concept.plain) + '</div>' +
+      (c.done ? '<div class="elc-note">' + esc(c.done) + '</div>' : act ? '<button data-yes="' + i + '">Yes, do it</button><button class="sec" data-fix="' + i + '">Change it</button>' : '') + '</div>';
+  }
+  function taskCard(t) {
+    var b = t.s === 'ready' ? '<div class="small">' + esc(t.say) + '</div><button data-live="' + t.id + '">Put live</button>'
+      : t.s === 'live' ? '<button class="sec" data-undo="' + t.id + '">Undo</button>' : '';
+    return '<div class="elc-card' + (t.s === 'ready' ? ' needs' : '') + '"><b>' + esc(t.title) + '</b><span class="small">' + esc(WORD[t.s] || t.s) + '</span>' + b + '</div>';
+  }
+  function historyHtml() {
+    var ot = openTasks(), pe = pending(), h = '';
+    if (ot.length) h += '<h3>Your requests</h3>' + ot.map(taskCard).join('');
+    if (pe.length) h += '<h3>Ideas waiting for your OK</h3>' + pe.map(function (i) { return conceptCard(chat[i], i, true); }).join('');
+    h += '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
+      return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (c.concept ? conceptCard(c, i, false) : '');
+    }).join('') : '<div class="empty">Nothing said yet.</div>');
+    return h;
+  }
+  function onSend(t) {
+    send({ t: 'chat', text: t }).then(function (id) { chat.push({ w: 'me', x: t }); waiting[id] = Date.now(); save(); setTimeout(draw, WAIT_MS + 50); draw(); },
+      function () { if (ec && !ec.textarea.value) ec.textarea.value = t; });
+  }
+  function onCards(e) {
+    if (e.target.closest('[data-req]')) { ec.openHistory(); return; }
+    var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]'), l = e.target.closest('[data-live]'), u = e.target.closest('[data-undo]');
+    if (y) { var c = chat[+y.getAttribute('data-yes')]; y.disabled = true; send({ t: 'yes', concept: c.concept.id }).then(function (id) { c.done = 'Sent to Dobby.'; waiting[id] = Date.now(); save(); draw(); }, function () { y.disabled = false; }); }
+    if (f) { ec.closeHistory(); ec.textarea.placeholder = 'Tell Dobby what to change'; ec.textarea.focus(); }
+    if (l) { l.disabled = true; send({ t: 'live', task: l.getAttribute('data-live') }).then(function (id) { waiting[id] = Date.now(); draw(); }, function () { l.disabled = false; }); }
+    if (u) { u.disabled = true; send({ t: 'undo', task: u.getAttribute('data-undo') }).then(function (id) { waiting[id] = Date.now(); draw(); }, function () { u.disabled = false; }); }
+  }
+  function mountChat() {
+    app().classList.add('elfon');
+    bubKey = '';
+    ec = ElfChat.mount(root, { placeholder: 'Tell Dobby what you want', enterSends: false, mode: 'idle', onSend: onSend, history: historyHtml });
+    ec.root.addEventListener('click', onCards);
+  }
+  function update() {
+    var ot = openTasks(), pe = pending(), b = busy();
+    ec.setMode(b || ot.some(function (t) { return t.s === 'building'; }) ? 'work' : 'idle');
+    var n = ot.length + pe.length, hot = pe.length || ot.some(function (t) { return t.s === 'ready'; });
+    ec.controls(n ? '<button type="button" data-req="1"' + (hot ? ' class="hot"' : '') + '>Requests (' + n + ')</button>' : '');
+    var lastMe = ''; for (var j = chat.length - 1; j >= 0; j--) if (chat[j].w === 'me') { lastMe = chat[j].x; break; }
+    ec.last(lastMe, 'Your last message shows here. Tap for earlier talk.');
+    var di = -1; for (var i = chat.length - 1; i >= openAt; i--) if (chat[i].w === 'dob') { di = i; break; }
+    var key, html;
+    if (b) { key = 'dots'; html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; }
+    else if (di >= 0) { var c = chat[di]; key = 'm' + di + ':' + (c.done || ''); html = br(c.x) + (c.concept ? conceptCard(c, di, true) : ''); }
+    else { key = 'g'; html = esc(greet); }
+    if (key !== bubKey) { var quiet = bubKey && bubKey.split(':')[0] === key.split(':')[0]; bubKey = key; ec.bubble(html, { quiet: quiet }); }
+    ec.refreshHistory();
+  }
+
   function draw() {
-    if (!root || !document.body.contains(root)) return;
-    if (!DobbyLink.key()) {
+    if (!onPage()) return;
+    if (DobbyLink.key()) {
+      if (!ec || !ec.alive() || !root.contains(ec.root)) mountChat();
+      update();
+      return;
+    }
+    if (ec) { ec.destroy(); ec = null; }
+    app().classList.remove('elfon');
+    {
       root.innerHTML = '<h1>Dobby</h1><div class="card"><p>Dobby is not linked to this phone yet.</p>' +
         '<p>Copy the link Drew sent you, paste it here, and tap Link. You only do this once.</p>' +
         '<label class="field"><textarea id="dpaste" rows="3" placeholder="Paste the link Drew sent"></textarea></label>' +
@@ -99,39 +166,6 @@
       };
       return;
     }
-    var earlier = chat.slice(0, openAt).filter(function (c) { return !(c.concept && !c.done); });
-    var open = tasks.filter(function (t) { return t.s !== 'undone' && t.s !== 'refused'; }).slice(-6);
-    var h = '<h1>Dobby</h1>' +
-      '<div class="card" id="dhi" style="margin-right:15%">' + esc(greet) + '</div>' +
-      (open.length ? '<h2>Your requests</h2>' + open.map(function (t) {
-        var b = t.s === 'ready' ? '<p class="small">' + esc(t.say) + '</p><button class="btn sm" data-live="' + t.id + '">Put live</button>'
-          : t.s === 'live' ? '<button class="btn sm sec" data-undo="' + t.id + '">Undo</button>' : '';
-        return '<div class="card' + (t.s === 'ready' ? ' needs' : '') + '"><b>' + esc(t.title) + '</b> <span class="muted small">' + esc(WORD[t.s] || t.s) + '</span>' + (b ? '<div style="margin-top:6px">' + b + '</div>' : '') + '</div>';
-      }).join('') : '') +
-      (earlier.length ? '<p class="small"><a href="#/dobby" id="dold">' + (showOld ? 'Hide earlier messages' : 'See earlier messages (' + earlier.length + ')') + '</a></p>' : '') +
-      '<div id="dlog">' + chat.map(function (c, i) {
-        if (i < openAt && !(showOld || (c.concept && !c.done))) return '';
-        var x = '<div class="card" style="' + (c.w === 'me' ? 'margin-left:15%;background:#e7eef6' : 'margin-right:15%') + '">' + esc(c.x).replace(/\n/g, '<br>') + '</div>';
-        if (c.concept) x += '<div class="card needs" style="margin-right:15%"><b>' + esc(c.concept.title) + '</b><p class="small">' + esc(c.concept.plain).replace(/\n/g, '<br>') + '</p>' +
-          (c.done ? '<p class="muted small">' + esc(c.done) + '</p>' : '<button class="btn sm" data-yes="' + i + '">Yes, do it</button> <button class="btn sm sec" data-fix="' + i + '">Change it</button>') + '</div>';
-        return x;
-      }).join('') + (Object.keys(waiting).length ? '<div class="card muted" style="margin-right:15%">Dobby is thinking…</div>' : '') + '</div>' +
-      '<label class="field"><textarea id="dsay" rows="2" placeholder="Tell Dobby what you want"></textarea></label><button class="btn" id="dgo">Send</button>';
-    root.innerHTML = h;
-    var say = root.querySelector('#dsay');
-    root.querySelector('#dgo').onclick = function () {
-      var t = say.value.trim(); if (!t) return; say.value = '';
-      send({ t: 'chat', text: t }).then(function (id) { chat.push({ w: 'me', x: t }); waiting[id] = Date.now(); save(); draw(); });
-    };
-    root.onclick = function (e) {
-      if (e.target.closest('#dold')) { e.preventDefault(); showOld = !showOld; draw(); return; }
-      var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]'), l = e.target.closest('[data-live]'), u = e.target.closest('[data-undo]');
-      if (y) { var c = chat[+y.getAttribute('data-yes')]; y.disabled = true; send({ t: 'yes', concept: c.concept.id }).then(function (id) { c.done = 'Sent to Dobby.'; waiting[id] = Date.now(); save(); draw(); }); }
-      if (f) { root.querySelector('#dsay').focus(); root.querySelector('#dsay').placeholder = 'Tell Dobby what to change'; }
-      if (l) { l.disabled = true; send({ t: 'live', task: l.getAttribute('data-live') }).then(function (id) { waiting[id] = Date.now(); draw(); }); }
-      if (u) { u.disabled = true; send({ t: 'undo', task: u.getAttribute('data-undo') }).then(function (id) { waiting[id] = Date.now(); draw(); }); }
-    };
-    var lg = root.querySelector('#dlog'); if (lg && lg.lastElementChild && chat.length > openAt) lg.lastElementChild.scrollIntoView({ block: 'end' });
   }
 
   DobbyLink.on(function (m) {
@@ -146,7 +180,8 @@
   window.DobbyPage = {
     render: function (el, t) {
       root = el; toast = t || toast;
-      openAt = chat.length; showOld = false; greet = pickGreeting();
+      openAt = chat.length; greet = pickGreeting();
+      if (ec) { ec.destroy(); ec = null; }
       if (justLinked) { justLinked = false; toast('Linked to Dobby.'); }
       if (DobbyLink.key() && !DobbyLink.ready()) DobbyLink.start().then(first);
       else first();

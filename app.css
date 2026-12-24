@@ -193,4 +193,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 #elfBtn:active{transform:scale(.92)}
 body:has(#app.dobbymode) #elfBtn,body.typing #elfBtn,body:has(.sheet:not([hidden])) #elfBtn{display:none}
 body:has(.timer) #elfBtn{bottom:calc(76px + var(--safe-b))}
+#app.dobbymode.elfon{height:var(--vvh,100dvh)}
+#app.dobbymode.elfon #main{padding:0;overflow:hidden;display:flex;flex-direction:column}
+#app.dobbymode.elfon #main>.elc{flex:1 1 auto;height:auto;min-height:0}
+body.typing #app.dobbymode.elfon #rail{display:none}
 #app:not(.dobbymode) #main{padding-bottom:calc(88px + var(--safe-b))}
