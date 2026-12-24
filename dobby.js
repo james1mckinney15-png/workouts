@@ -12,7 +12,18 @@
 
   function draw() {
     if (!root || !document.body.contains(root)) return;
-    if (!DobbyLink.key()) { root.innerHTML = '<h1>Dobby</h1><div class="card"><p>Dobby is not linked to this phone yet. Open the link Drew sent you, once, and Dobby will be here.</p></div>'; return; }
+    if (!DobbyLink.key()) {
+      root.innerHTML = '<h1>Dobby</h1><div class="card"><p>Dobby is not linked to this phone yet.</p>' +
+        '<p>Copy the link Drew sent you, paste it here, and tap Link. You only do this once.</p>' +
+        '<label class="field"><textarea id="dpaste" rows="3" placeholder="Paste the link Drew sent"></textarea></label>' +
+        '<button class="btn" id="dlink">Link</button><p class="small" id="dmsg"></p></div>';
+      root.querySelector('#dlink').onclick = function () {
+        var k = findKey(root.querySelector('#dpaste').value);
+        if (!k) { root.querySelector('#dmsg').textContent = 'That doesn\'t look like the whole link. Copy all of Drew\'s link and paste it again.'; return; }
+        link(k).then(first); justLinked = false; toast('Linked to Dobby.'); draw();
+      };
+      return;
+    }
     var open = tasks.filter(function (t) { return t.s !== 'undone' && t.s !== 'refused'; }).slice(-6);
     var h = '<h1>Dobby</h1>' +
       (open.length ? '<h2>Your requests</h2>' + open.map(function (t) {
@@ -54,6 +65,7 @@
   window.DobbyPage = {
     render: function (el, t) {
       root = el; toast = t || toast;
+      if (justLinked) { justLinked = false; toast('Linked to Dobby.'); }
       if (DobbyLink.key() && !DobbyLink.ready()) DobbyLink.start().then(first);
       else first();
       draw();
@@ -64,5 +76,20 @@
     if (!localStorage.getItem(HELLO)) { localStorage.setItem(HELLO, '1'); send({ t: 'hello' }).then(function (id) { waiting[id] = Date.now(); draw(); }).catch(function () { localStorage.removeItem(HELLO); }); }
     send({ t: 'tasks' }).catch(function () {});
   }
-  if (DobbyLink.key()) DobbyLink.start();
+  // Linking is forgiving: the key is taken from the address on any page (also when the # was turned into %23),
+  // and the not-linked screen takes a pasted link (or text holding it). The key is then removed from the address.
+  function findKey(text) {
+    var s = String(text || '');
+    for (var i = 0; i < 3; i++) { try { var d = decodeURIComponent(s); if (d === s) break; s = d; } catch (e) { break; } }
+    var m = s.match(/key\/([A-Za-z0-9_-]{40,})/);
+    if (m) return m[1];
+    s = s.trim();
+    return /^[A-Za-z0-9_-]{40,}$/.test(s) ? s : '';
+  }
+  var justLinked = false;
+  function link(k) { if (k !== DobbyLink.key()) DobbyLink.setKey(k); justLinked = true; return DobbyLink.start(); }
+  window.DobbyPage.findKey = findKey;
+  var bootKey = findKey(location.href);
+  if (bootKey) { link(bootKey); try { history.replaceState(null, '', location.pathname + '#/dobby'); } catch (e) { location.replace('#/dobby'); } }
+  else if (DobbyLink.key()) DobbyLink.start();
 })();
