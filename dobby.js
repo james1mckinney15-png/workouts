@@ -126,15 +126,17 @@
   function mountChat() {
     app().classList.add('elfon');
     bubKey = '';
-    ec = ElfChat.mount(root, { placeholder: 'Tell Dobby what you want', enterSends: false, mode: 'idle', onSend: onSend, history: historyHtml });
+    // Same castle scene as Drew's Dobby app (castle.js, art unchanged); falls back to the elf lab if it didn't load.
+    ec = ElfChat.mount(root, { scene: window.CastleLab, placeholder: 'Tell Dobby what you want', enterSends: false, mode: 'idle', onSend: onSend, history: historyHtml });
     ec.root.addEventListener('click', onCards);
   }
   function update() {
     var ot = openTasks(), b = busy();
-    ec.setMode(b || ot.some(function (t) { return t.s === 'building'; }) ? 'work' : 'idle');
+    var h = new Date().getHours();
+    ec.setMode(b ? 'read' : ot.some(function (t) { return t.s === 'building'; }) ? 'build' : (h >= 23 || h < 5) ? 'sleep' : 'idle');
     ec.controls('');   // no requests button in her app
     var lastMe = ''; for (var j = chat.length - 1; j >= 0; j--) if (chat[j].w === 'me') { lastMe = chat[j].x; break; }
-    ec.last(lastMe, 'Your last message shows here. Tap for your jobs and earlier talk.');
+    ec.last(lastMe);
     var di = -1; for (var i = chat.length - 1; i >= openAt; i--) if (chat[i].w === 'dob') { di = i; break; }
     var key, html;
     if (b) { key = 'dots'; html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; }

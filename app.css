@@ -198,3 +198,28 @@ body:has(.timer) #elfBtn{bottom:calc(76px + var(--safe-b))}
 #app.dobbymode.elfon #main>.elc{flex:1 1 auto;height:auto;min-height:0}
 body.typing #app.dobbymode.elfon #rail{display:none}
 #app:not(.dobbymode) #main{padding-bottom:calc(88px + var(--safe-b))}
+
+/* ==== Dobby page: same dark glass look as Drew's Dobby app (ticket job-20261224-2209, shipped by 2305). Scoped to the Dobby page; workout pages unchanged. ==== */
+#app.dobbymode{--pg:#12141c;--cd:#1b1e2b;--bd:#2a2d3a;--gd:#d4a53c;--gn:#4fbf73;--tx:#e9ebf2;--mu:#9a9fb3;background:var(--pg);color:var(--tx)}
+body:has(#app.dobbymode){background:#12141c;color-scheme:dark}
+#app.dobbymode #main{background:var(--pg);color:var(--tx)}
+#app.dobbymode .dmenubtn{background:#1b1e2bdd;border:1px solid var(--bd);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);width:44px;height:44px}
+#app.dobbymode.navopen .navlinks{background:#161925f2;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:18px;animation:mh-drop .22s cubic-bezier(.2,.8,.2,1)}
+#app.dobbymode #rail .navlinks a{background:var(--cd);border:1px solid var(--bd);border-radius:12px;color:var(--tx)}
+@keyframes mh-drop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#app.dobbymode.navopen .navlinks{animation:none}}
+#app.dobbymode .card{background:var(--cd);border:1px solid var(--bd);border-radius:14px;color:var(--tx)}
+#app.dobbymode .card textarea{background:var(--pg);color:var(--tx);border:1px solid var(--bd);border-radius:12px}
+#app.dobbymode .btn{background:var(--gd);border-color:var(--gd);color:#1a1405;border-radius:12px;min-height:44px;font-weight:650}
+#app.dobbymode .small{color:var(--mu)}
+#app.dobbymode .elc-bar{background:var(--cd);border-top:1px solid var(--bd)}#app.dobbymode .elc-bar textarea{background:var(--pg)!important;color:var(--tx)!important;border:1px solid var(--bd)!important;border-radius:22px!important}#app.dobbymode .elc-bar button{background:var(--gd)!important;color:#1a1405!important}
+#app.dobbymode .elc-bar textarea:focus{border-color:var(--gd)!important;box-shadow:0 0 0 3px #d4a53c33!important}
+#app.dobbymode .elc-last{background:#161925;border-top:1px solid var(--bd)}#app.dobbymode .elc-last span{color:var(--mu)}#app.dobbymode .elc-last b{color:var(--gd)}
+#app.dobbymode .elc-hist{background:var(--pg);color:var(--tx)}#app.dobbymode .elc-hh{background:var(--cd);border-bottom:1px solid var(--bd)}#app.dobbymode .elc-hb .m.me{background:#2c3550;color:var(--tx)}#app.dobbymode .elc-hb .m.dob,#app.dobbymode .elc-hb .elc-card{background:var(--cd);border:1px solid var(--bd);color:var(--tx);border-radius:14px}
+#app.dobbymode .elc-hb .small,#app.dobbymode .elc-hb .empty,#app.dobbymode .elc-hb h3{color:var(--mu)}#app.dobbymode .elc-card button{background:var(--gd);color:#1a1405;min-height:44px;border-radius:12px;border:0}#app.dobbymode .elc-card button.sec{background:var(--cd);color:var(--tx);border:1px solid var(--bd)}
+#app-update{align-items:flex-end!important;padding:0!important}#app-update>div{max-width:520px!important;background:#1b1e2b!important;color:#e9ebf2!important;border:1px solid #2a2d3a;border-radius:18px 18px 0 0!important;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))!important;animation:mh-up .26s cubic-bezier(.2,.8,.2,1)}
+#app-update-yes{background:#d4a53c!important;color:#1a1405!important;border-radius:12px!important}#app-update-no{background:#12141c!important;color:#e9ebf2!important;border:1px solid #2a2d3a!important;border-radius:12px!important}
+@media(min-width:600px){#app-update{align-items:center!important}#app-update>div{border-radius:18px!important}}
+@keyframes mh-up{from{transform:translateY(100%)}to{transform:none}}
+#app.dobbymode .elc-hh{padding-left:60px}
+body:has(#app.dobbymode) #toast{top:calc(60px + env(safe-area-inset-top,0px));bottom:auto;background:#1b1e2b;color:#e9ebf2;border:1px solid #2a2d3a;border-left:3px solid #d4a53c;border-radius:14px;box-shadow:0 10px 30px #0008}
