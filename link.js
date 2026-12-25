@@ -48,6 +48,7 @@
         if (!m || seen[m._sig]) return;
         remember(m._sig);
         if (m.t === '_part') m = joinPart(m); if (!m) return;
+        m._at = ev.time || 0;   // ntfy send time (s): unseal is async, so replayed messages can finish out of order
         handlers.forEach(function (f) { try { f(m); } catch (x) {} });
       };
       es.onerror = function () { handlers.forEach(function (f) { try { f({ t: '_down' }); } catch (x) {} }); };

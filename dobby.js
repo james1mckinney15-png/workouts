@@ -4,7 +4,7 @@
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // Storage names start with mh- so they never mix with Drew's Dobby app, which shares this github.io origin (same localStorage).
-  var CHAT = 'mh-dobby-chat', RECENT = 'mh-dobby-greet-recent', chat = [], tasks = [], waiting = {}, root = null, toast = function () {};
+  var CHAT = 'mh-dobby-chat', RECENT = 'mh-dobby-greet-recent', chat = [], tasks = [], tasksAt = 0, waiting = {}, root = null, toast = function () {};
   var openAt = 0, showOld = false, greet = '';
   try { chat = JSON.parse(localStorage.getItem(CHAT) || '[]'); } catch (e) {}
   // Old builds saved a welcome from the PC on every open; those are greetings, not her talks, so they are dropped.
@@ -181,7 +181,8 @@
     }
     if (m.t === 'reply' && /^Hello, Miss Misty! Dobby is so glad to meet you/.test(m.text || '')) { draw(); return; } // old welcome from the PC: the page greets her itself now
     if (m.t === 'reply' || m.t === 'err' || m.t === 'note') chat.push({ w: 'dob', x: m.text, concept: m.concept || null });
-    if (m.t === 'tasks') tasks = m.list || [];
+    // Newest list wins: a fresh install replays 12 h, and an old list can finish unsealing after the new answer.
+    if (m.t === 'tasks' && (m._at || 0) >= tasksAt) { tasks = m.list || []; tasksAt = m._at || 0; }
     save(); draw();
   });
 
