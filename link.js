@@ -14,7 +14,7 @@
       localStorage.setItem(KEY, localStorage.getItem('dobby-key')); localStorage.setItem('mh-dobby-moved', '1');
     }
   } catch (e) {}
-  var w = null, es = null, handlers = [], seen = {};
+  var w = null, es = null, handlers = [], seen = {}, mine = {};
   try { (JSON.parse(localStorage.getItem(SEEN) || '[]')).forEach(function (s) { seen[s] = 1; }); } catch (e) {}
   function remember(sig) { seen[sig] = 1; var a = Object.keys(seen); if (a.length > 300) { a = a.slice(-200); seen = {}; a.forEach(function (s) { seen[s] = 1; }); } try { localStorage.setItem(SEEN, JSON.stringify(a)); } catch (e) {} }
   // ntfy keeps a message as text only up to 4,096 bytes (bigger becomes a file the page can't read), so the listener splits a big
@@ -32,6 +32,8 @@
     setKey: function (k) { localStorage.setItem(KEY, k); localStorage.removeItem(SINCE); },
     on: function (f) { handlers.push(f); },
     ready: function () { return !!w; },
+    // ids this page load sent: a fresh install replays 12 h of old replies, so "wrongkey" counts only as an answer to one of these
+    mine: function (id) { return !!(id && mine[id]); },
     start: async function () {
       var k = Link.key(); if (!k) return false;
       w = await DobbyWire.open(k);
@@ -54,7 +56,7 @@
     },
     send: async function (obj) {
       if (!w) throw new Error('not linked');
-      obj.id = obj.id || rid();
+      obj.id = obj.id || rid(); mine[obj.id] = 1;
       if (!RELAY) throw new Error('no relay');
       var r = await fetch(RELAY, { method: 'POST', body: JSON.stringify({ key: w.relayKey, topic: w.inTopic, body: await DobbyWire.seal(w, obj) }) });
       var j = await r.json().catch(function () { return {}; });

@@ -173,6 +173,7 @@
     if (m.t === '_up' || m.t === '_down') return;
     if (m.re) delete waiting[m.re];
     // This phone's key belongs to Drew's Dobby app (the listener says so): drop it and show the link box.
+    if (m.t === 'wrongkey' && !DobbyLink.mine(m.re)) return;   // an old one replayed from the last 12 h (fresh install): not about this phone
     if (m.t === 'wrongkey') { try { if (localStorage.getItem('mh-dobby-moved') === '1') { localStorage.setItem('mh-dobby-nocarry', localStorage.getItem('mh-dobby-key') || ''); localStorage.removeItem(CHAT); } localStorage.removeItem('mh-dobby-key'); localStorage.removeItem('mh-dobby-since'); localStorage.removeItem('mh-dobby-moved'); } catch (e) {} location.reload(); return; }
     // First answer as Misty after the wk-mh-9 carry-over: bring her old chat along once.
     if (m.t === 'tasks' && localStorage.getItem('mh-dobby-moved') === '1') {
