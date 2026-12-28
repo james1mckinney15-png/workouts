@@ -4,7 +4,9 @@
   // Misty's Health is Misty's own app. She keeps the original storage key, so everything she entered is still hers.
   // (An old second profile's data under 'workout-app-v1-drew' is left untouched on the phone; the app no longer opens it.)
   var PEOPLE = {
-    misty: { name: 'Misty', key: 'workout-app-v1', draft: 'wk-draft-' }
+    misty: { name: 'Misty', key: 'workout-app-v1', draft: 'wk-draft-' },
+    // Drew's own workout pages (opened inside his Dobby as ?owner=drew). A new, empty key: nothing of the old profiles is read.
+    drew: { name: 'Drew', key: 'wk-drew-v1', draft: 'wk-drew-draft-' }
   };
   function box(store, k, v) {
     try {
@@ -16,7 +18,7 @@
   }
   // Who is using the app right now: picked when the app opens (kept until it is closed),
   // or remembered on this phone if they ticked "Always open as ...".
-  var who = 'misty';
+  var who = /[?&]owner=drew(?:&|#|$)/.test(location.search) ? 'drew' : 'misty';
   var KEY = who ? PEOPLE[who].key : null;
   var FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // The plan is one routine per weekday: workouts[d] has id 'd'+d and days [d] (0 = Sunday).

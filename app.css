@@ -251,3 +251,9 @@ html[data-tod] #app:not(.dobbymode) #rail .navlinks a{background:var(--dk2)}
 #app.dobbymode .elc-guide button.sec,#app.dobbymode .elc-mine button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
 #app.dobbymode .elc-mine{display:inline-flex;gap:2px}
 #app.dobbymode .elc-mine button.sec{padding:6px 10px}
+.navsec{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border:0;border-radius:10px;background:#2f4a66;color:#fff;font:700 14px/1 inherit;font-family:inherit;letter-spacing:.04em;text-transform:uppercase}
+.navsec span{display:inline-block;transition:transform .15s}.navsec.open span{transform:rotate(180deg)}
+.navsub{display:contents}.navsub[hidden]{display:none}
+#rail .navsec{margin:6px 0 2px}
+html[data-tod] #app:not(.dobbymode) #rail .navsec{background:var(--dk2);color:#d4a53c;border:1px solid #d4a53c55}
+#app.dobbymode #rail .navsec{background:var(--cd);color:var(--gd);border:1px solid var(--bd);border-radius:12px}

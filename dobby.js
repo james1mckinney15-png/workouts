@@ -9,6 +9,12 @@
   try { chat = JSON.parse(localStorage.getItem(CHAT) || '[]'); } catch (e) {}
   // Old builds saved a welcome from the PC on every open; those are greetings, not her talks, so they are dropped.
   chat = chat.filter(function (c) { return !(c.w === 'dob' && /^Hello, Miss Misty! Dobby is so glad to meet you/.test(c.x || '')); });
+  // An "... is live" note names the version it announces (wk-mh-N). Once that version (or a newer one) is running it is old news: drop it.
+  function oldLive(c) {
+    var m = c && c.w === 'dob' && /\bis (?:now )?live\b/i.test(c.x || '') && /\bwk-mh-(\d+)\b/.exec(c.x || ''), run = /(\d+)$/.exec(window.APP_VERSION || '');
+    return !!(m && run && +m[1] <= +run[1]);
+  }
+  chat = chat.filter(function (c) { return !oldLive(c); });
 
   // One greeting per open, picked on this phone. The last 15 she saw are skipped.
   var GREET = [
@@ -219,7 +225,7 @@
       try { if (!chat.length) chat = JSON.parse(localStorage.getItem('dobby-chat') || '[]').filter(function (c) { return c && c.x && !(c.w === 'dob' && /^Hello, Miss Misty! Dobby is so glad to meet you/.test(c.x)); }); localStorage.setItem('mh-dobby-moved', '2'); } catch (e) {}
     }
     if (m.t === 'reply' && /^Hello, Miss Misty! Dobby is so glad to meet you/.test(m.text || '')) { draw(); return; } // old welcome from the PC: the page greets her itself now
-    if (m.t === 'reply' || m.t === 'err' || m.t === 'note') chat.push({ w: 'dob', x: m.text, concept: m.concept || null });
+    if (m.t === 'reply' || m.t === 'err' || m.t === 'note') { var nc = { w: 'dob', x: m.text, concept: m.concept || null }; if (!oldLive(nc)) chat.push(nc); }
     // Newest list wins: a fresh install replays 12 h, and an old list can finish unsealing after the new answer.
     if (m.t === 'tasks' && (m._at || 0) >= tasksAt) { tasks = m.list || []; tasksAt = m._at || 0; }
     save(); draw();

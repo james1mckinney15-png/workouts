@@ -1,5 +1,5 @@
-// Sends Misty's daily calorie and protein targets to the family meal planner (the McKinney Finances dashboard).
-// Only the targets go: calories, usual calories, protein and the date. Her weight and goal stay on this phone.
+// Sends the daily calorie and protein targets (Misty's, or Drew's in his own Workout pages) to the family meal planner (the McKinney Finances dashboard).
+// Only the targets go: calories, usual calories, protein, the date and who. Weight and goal stay on this phone.
 // The planner's web address comes from a setup link Drew sends (or is typed on the Food page). It is never part of the app's code.
 (function () {
   'use strict';
@@ -14,13 +14,14 @@
   // force: send even if the same numbers went today
   function send(force) {
     var c = cfg(), f = S.get().food;
-    if (S.who() !== 'misty') return Promise.resolve(false); // the planner sizes Misty's portions; only her profile sends
+    var who = S.who();
+    if (who !== 'misty' && who !== 'drew') return Promise.resolve(false); // the planner keeps one daily number for each of them
     if (!c.url || !okUrl(c.url)) return Promise.resolve(false);
     var p = compute && compute(); if (!p) return Promise.resolve(false);
     if (!force && same(p, f.sent)) return Promise.resolve(true);
     if (busy) { f.sendPending = true; return Promise.resolve(false); }
     busy = true; f.sendPending = true;
-    return post(c.url, { kind: 'fit', key: c.key || '', t: p.t, m: p.m, p: p.p, d: p.d })
+    return post(c.url, { kind: 'fit', key: c.key || '', who: who, t: p.t, m: p.m, p: p.p, d: p.d })
       .then(function (j) { if (!j || !j.ok) throw new Error(j && j.error || 'failed'); f.sent = p; f.sendPending = false; setStatus('Meal planner updated ' + new Date().toLocaleString() + ': ' + p.t.toLocaleString() + ' calories a day.'); return true; })
       .catch(function (e) { setStatus('Meal planner not updated yet (' + (navigator.onLine ? e.message : 'no signal') + '). It will try again.'); return false; })
       .then(function (ok) { busy = false; S.persist(); return ok; });
