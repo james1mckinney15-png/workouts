@@ -410,6 +410,28 @@
       '<div class="' + tipClass(r) + '">' + esc(r.msg) + (r.assumed ? ' (I assumed ' + (units() === 'kg' ? '2.5 kg' : '5 lb') + ' steps. Add your equipment in Settings for exact jumps.)' : '') + '</div>' + sideTipHtml(ex) +
       '<table class="sets' + (uni ? ' uni' : '') + '">' + head + rows + '</table>' + (test ? '' : '<button class="btn sec sm addset" type="button">＋ Set</button>') + '</div>';
   }
+  // Extra workouts: any move she types on the log page, even one not in her plan.
+  // Saved as logs with ex 'x-<name>', extra: true and her own name for it; the planner and weight advice never read them.
+  function xId(name) { var k = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return k ? 'x-' + k : ''; }
+  function xRow(d, s) { d = d || {}; return '<tr data-s="' + s + '"' + (d.d ? ' class="done-set"' : '') + '><td>' + (s + 1) + '</td><td><input inputmode="decimal" class="w" value="' + esc(d.w != null && d.w !== 0 ? d.w : '') + '" aria-label="Weight"></td><td><input inputmode="numeric" class="r" value="' + esc(d.r != null ? d.r : '') + '" aria-label="Reps"></td><td><input type="checkbox" class="d"' + (d.d ? ' checked' : '') + ' aria-label="Set done"></td><td><button type="button" class="delset" aria-label="Delete set" title="Delete this set">✕</button></td></tr>'; }
+  function xTable(sets, noDone) {
+    sets = sets && sets.length ? sets : [{}, {}, {}];
+    var t = '<table class="sets"><tr><th>Set</th><th>' + units() + '</th><th>Reps</th><th>✓</th><th></th></tr>' + sets.map(xRow).join('') + '</table>';
+    if (noDone) t = t.replace(/<th>✓<\/th>/, '').replace(/<td><input type="checkbox" class="d"[^>]*><\/td>/g, '');
+    return t + '<button class="btn sec sm addset" type="button">＋ Set</button>';
+  }
+  function xCard(x) { return '<div class="card xcard" data-x="' + esc(x.name) + '" data-rest="75"><div class="row" style="justify-content:space-between"><b>' + esc(x.name) + '</b><span class="row"><span class="muted small">Extra</span><button type="button" class="btn warn sm xrm">Remove</button></span></div>' + xTable(x.sets) + '</div>'; }
+  function xSets(tb) { return $$('tr[data-s]', tb).map(function (tr) { var d = $('.d', tr); return { w: $('.w', tr).value, r: $('.r', tr).value, d: d ? d.checked : false }; }); }
+  function xClean(sets) { return sets.filter(function (s) { return String(s.r).trim() !== ''; }).map(function (s) { return { w: parseFloat(s.w) || 0, r: parseFloat(s.r) || 0 }; }).filter(function (s) { return s.r > 0; }); }
+  function xText(l) { return l.sets.map(function (x) { return (x.w > 0 ? E.fmt(x.w, '') + '×' : '') + x.r; }).join(', '); }
+  function collectX(main) { return $$('.xcard', main).map(function (c) { return { name: c.getAttribute('data-x'), sets: xSets($('table', c)) }; }); }
+  function xNames() { var seen = {}; st().logs.forEach(function (l) { if (l.extra && l.name) seen[l.name] = 1; }); return Object.keys(seen); }
+  // ＋ Set and ✕ on a plain extra table (Tracking edit); the log page has its own handlers for these.
+  function xTableClick(e) {
+    if (e.target.classList.contains('addset')) { var t = e.target.previousElementSibling, n = t.rows.length - 1, last = t.rows[n], w0 = last ? $('.w', last).value : ''; t.tBodies[0].insertAdjacentHTML('beforeend', xRow({ w: w0 }, n)); if (!$('.d', last)) { var nr0 = t.rows[n + 1]; nr0.deleteCell(3); } $('.r', t.rows[n + 1]).focus(); return true; }
+    if (e.target.classList.contains('delset')) { var tb = e.target.closest('table'); if ($$('tr[data-s]', tb).length <= 1) { $$('input', e.target.closest('tr')).forEach(function (x) { x.value = ''; }); return true; } e.target.closest('tr').remove(); $$('tr[data-s]', tb).forEach(function (x, k) { x.setAttribute('data-s', k); x.cells[0].textContent = k + 1; }); return true; }
+    return false;
+  }
   function collect(main) {
     var out = {};
     $$('.card[data-ex]', main).forEach(function (c) {
@@ -428,7 +450,7 @@
     timer = { el: el, h: setInterval(tick, 1000) }; tick();
   }
   function stopRest() { if (timer) { clearInterval(timer.h); timer.el.remove(); timer = null; } }
-  function nextTimePage(title, ids, savedIds, sets, when, nextIso) {
+  function nextTimePage(title, ids, savedIds, sets, when, nextIso, extras) {
     var main = $('#main');
     var rows = ids.filter(function (id) { return BY[id] && savedIds.indexOf(id) >= 0; }).map(function (id) {
       var ex = BY[id], r = rec(ex, sets && sets[id], nextIso || nextFor(id));
@@ -436,6 +458,7 @@
     });
     var notDone = ids.filter(function (id) { return BY[id] && savedIds.indexOf(id) < 0; }).map(function (id) { return BY[id].name; });
     main.innerHTML = '<h1>Saved</h1><p>' + esc(title) + ' is logged for ' + niceDate(today()) + '. Here is what to do ' + esc(when) + ':</p>' + rows.join('') +
+      (extras && extras.length ? '<div class="card"><b>Extra workouts logged</b><div class="small">' + extras.map(function (x) { return '<a href="#/progress/' + encodeURIComponent(xId(x)) + '">' + esc(x) + '</a>'; }).join(', ') + '</div><div class="muted small">Edit or delete them on the Tracking page.</div></div>' : '') +
       (notDone.length ? '<p class="muted small">Not logged this time: ' + esc(notDone.join(', ')) + '.</p>' : '') +
       '<div class="row"><a class="btn" href="#/today">Back to Today</a><a class="btn sec" href="#/progress">Tracking</a></div>';
     main.scrollTop = 0;
@@ -452,9 +475,23 @@
         '<div class="row" id="qbtns"><button class="btn" id="allDone">✓ Yes, I completed all of them</button><button class="btn sec" id="notAll">No, I didn\'t complete it all</button></div>' +
         '<div id="qnote" class="tip" hidden></div></div>' : '') +
       ids.map(function (id, i) { return BY[id] ? exCard(BY[id], i, opts.sets && opts.sets[id], opts.test, draft.v) : ''; }).join('') +
+      '<div id="xbox">' + (draft.x || []).map(xCard).join('') + '</div>' +
+      '<div class="card" id="xadd"><button class="btn sec" id="xopen" type="button">＋ Add workout</button><div id="xform" hidden><label class="field">Workout name<input id="xname" list="xlist" maxlength="40" autocomplete="off" placeholder="Any workout, even one not in your plan"></label>' +
+      '<datalist id="xlist">' + xNames().concat(WORKOUTS.map(function (e) { return e.name; })).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+      '<div class="row"><button class="btn sm" id="xgo" type="button">Open it</button><button class="btn sec sm" id="xcancel" type="button">Cancel</button></div></div></div>' +
       (quick ? offBox('offDay2') : offBox('offDay')) +
       '<p class="safety">Stop if it hurts, and check your form.</p><div class="row"><button class="btn" id="saveW">Save workout</button><button class="btn sec" id="clrW">Clear</button></div>';
-    function persist() { saveDraft(key, { date: today(), v: collect(main), off: $('#offDay').checked }); }
+    function persist() { saveDraft(key, { date: today(), v: collect(main), x: collectX(main), off: $('#offDay').checked }); }
+    function openExtra() {
+      var nm = $('#xname').value.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!xId(nm)) { toast('Type the workout\'s name first.'); $('#xname').focus(); return; }
+      if (collectX(main).some(function (x) { return xId(x.name) === xId(nm); })) { toast(nm + ' is already open below.'); return; }
+      $('#xbox').insertAdjacentHTML('beforeend', xCard({ name: nm }));
+      $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false;
+      var c = $('#xbox').lastElementChild; $('.w', c).focus(); c.scrollIntoView({ block: 'center' });
+      persist();
+    }
+    $('#xname').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); openExtra(); } };
     // Fill every set with the planned numbers and tick it. Returns the moves that still need her own numbers.
     function fillPlanned() {
       var need = [];
@@ -496,6 +533,14 @@
       persist();
     };
     main.onclick = function (e) {
+      if (e.target.id === 'xopen') { e.target.hidden = true; $('#xform').hidden = false; $('#xname').focus(); return; }
+      if (e.target.id === 'xcancel') { $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false; return; }
+      if (e.target.id === 'xgo') { openExtra(); return; }
+      if (e.target.classList.contains('xrm')) {
+        var xc = e.target.closest('.xcard'), typed = $$('input.r, input.w', xc).some(function (x) { return String(x.value).trim(); });
+        if (typed && !confirm('Remove ' + xc.getAttribute('data-x') + ' and what you typed for it?')) return;
+        xc.remove(); persist(); return;
+      }
       if (e.target.classList.contains('addset')) {
         var t = e.target.previousElementSibling, take = e.target.closest('.card').getAttribute('data-uni') === '1' ? 2 : 1;
         var src = Array.prototype.slice.call(t.rows, t.rows.length - take), ns = (t.rows.length - 1) / take;
@@ -543,18 +588,23 @@
         if (ex.load === 'weight' && sets.some(function (s) { return !(s.w > 0); })) { bad = bad || ex.name; return; }
         pending.push({ id: S.uid(), ex: id, date: today(), lateFor: late, off: off, sets: sets, test: !!d.test, t: Date.now() }); savedIds.push(id);
       });
+      var xv = collectX(main), xSaved = [];
+      xv.forEach(function (x) {
+        var xs = xClean(x.sets); if (!xs.length) return;
+        pending.push({ id: S.uid(), ex: xId(x.name), name: x.name, extra: true, date: today(), lateFor: late, off: off, sets: xs, t: Date.now() }); xSaved.push(x.name);
+      });
       // check everything before saving anything
       if (bad) { alert('Please enter the weight you used for ' + bad + '.'); return; }
       if (oneSide) { alert(oneSide.name + ', set ' + oneSide.set + ' has your ' + sideName(oneSide.has) + ' side but not your ' + sideName(oneSide.has === 'L' ? 'R' : 'L') + '. Enter the other side (or clear this one), then save again.'); return; }
       if (!pending.length) { toast('Nothing to save yet. Enter your reps first.'); return; }
-      var draftNow = { date: today(), v: v, off: !!off }, skipsBefore = (st().skips || []).slice(), newIds = pending.map(function (l) { return l.id; });
+      var draftNow = { date: today(), v: v, x: xv, off: !!off }, skipsBefore = (st().skips || []).slice(), newIds = pending.map(function (l) { return l.id; });
       Array.prototype.push.apply(st().logs, pending);
       if (late) st().skips = (st().skips || []).filter(function (x) { return x.date !== late; });
       var n = pending.length;
       S.save(); localStorage.removeItem(draftKey(key)); stopRest();
       if (window.Sync) Sync.push();
       toast('Saved ' + n + (n === 1 ? ' exercise.' : ' exercises.'));
-      nextTimePage(title, ids, savedIds, opts.sets, opts.when || 'next time', opts.nextIso);
+      nextTimePage(title, ids, savedIds, opts.sets, opts.when || 'next time', opts.nextIso, xSaved);
       var ub = document.createElement('button'); ub.className = 'btn sec sm'; ub.id = 'undoSave'; ub.type = 'button'; ub.textContent = 'Undo this save';
       ub.onclick = function () {
         st().logs = st().logs.filter(function (l) { return newIds.indexOf(l.id) < 0; });
@@ -597,6 +647,8 @@
       var any = ORDER.some(function (d) { return dayItems(d).length; });
       html += '<div class="card"><b>Nothing set for ' + FULL[dow] + 's.</b> ' + (any ? 'Rest is part of getting stronger.' : '') + '<p>' + (any ? 'Want a workout today? <a href="#/plan/' + dow + '">Set up ' + FULL[dow] + '</a> or do another day below.' : 'Set up a routine for each day you work out. Start with <a href="#/quick">Quick select</a> for a ready-made mix, or pick moves from the <a href="#/body">body map</a> or the A–Z lists, then tap “Add to my plan” and pick the day.') + '</p></div>';
     }
+    var xToday = s.logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === td; });
+    if (xToday.length) html += '<div class="card"><b>Extra workouts today</b>' + xToday.map(function (l) { return '<div class="mv ok"><span class="mk">✓</span><span><a href="#/progress/' + encodeURIComponent(l.ex) + '">' + esc(l.name) + '</a><span class="small presc2">' + esc(xText(l)) + '</span></span></div>'; }).join('') + '<div class="muted small">Tap one to edit or delete it.</div></div>';
     // missed days in the last week: make it up late, or skip it
     var start = s.plan.start || td, miss = [];
     for (var back = 7; back >= 1; back--) {
@@ -715,9 +767,13 @@
     var items = Object.keys(logged).map(function (k) { return BY[k]; }).filter(function (e) { return e && e.kind === 'workout'; }).sort(byName);
     setList(items.length ? listItems(items, 'progress', id, { letters: false }) : '<div class="empty small">Log a workout to see it here.</div>');
     var main = $('#main'), ex = id && BY[id];
+    var xl = {}; st().logs.forEach(function (l) { if (l.extra) { var o = xl[l.ex] || (xl[l.ex] = { id: l.ex, name: l.name, n: 0, last: '' }); o.n++; if (l.date >= o.last) { o.last = l.date; o.name = l.name || o.name; } } });
+    if (id && /^x-/.test(id)) return extraPage(id);
     if (!ex) {
+      var xs = Object.keys(xl).map(function (k) { return xl[k]; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
       main.innerHTML = '<h1>Tracking</h1><p class="muted">What to do next time, for each exercise you have logged.</p>' + (items.length ? items.map(function (e) {
-        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : '<div class="empty">Nothing logged yet. Start a workout from Today, or open any exercise and tap “Log it now”.</div>');
+        var r = rec(e); return '<div class="card"><a href="#/progress/' + e.id + '"><b>' + esc(e.name) + '</b></a><div class="' + tipClass(r) + '">' + esc(r.msg) + '</div></div>'; }).join('') : xs.length ? '' : '<div class="empty">Nothing logged yet. Start a workout from Today, or open any exercise and tap “Log it now”.</div>') +
+        (xs.length ? '<h2>Extra workouts</h2><p class="muted small">Workouts you added on the log page. Tap one to see, edit or delete its entries.</p>' + xs.map(function (x) { return '<div class="card"><a href="#/progress/' + encodeURIComponent(x.id) + '"><b>' + esc(x.name) + '</b></a><div class="muted small">' + x.n + (x.n === 1 ? ' entry' : ' entries') + ', last ' + esc(niceDate(x.last)) + '</div></div>'; }).join('') : '');
       return;
     }
     var logs = logsFor(id), r = rec(ex), last = logs[logs.length - 1];
@@ -731,6 +787,31 @@
       '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="row small" style="border-bottom:1px solid #eef0f2;padding:6px 0;justify-content:space-between"><span><b>' + esc(niceDate(l.date)) + '</b>' + (l.test ? ' (test)' : '') + (l.off ? ' (felt off)' : '') + ' · ' + esc(logText(ex, l)) + '</span><button class="btn warn sm" data-del="' + l.id + '">Delete</button></div>'; }).join('');
     main.onclick = function (e) { var d = e.target.getAttribute && e.target.getAttribute('data-del'); if (!d) return; if (!confirm('Delete this entry?')) return; st().logs = st().logs.filter(function (l) { return l.id !== d; }); S.save(); if (window.Sync) Sync.push(); V.progress(id); };
   };
+
+  // One extra workout's entries: edit the sets of any day, or delete an entry.
+  function extraPage(id) {
+    var main = $('#main'), logs = logsFor(id);
+    if (!logs.length) { main.innerHTML = '<h1>Tracking</h1><div class="empty">No entries for this workout. <a href="#/progress">Back to Tracking</a></div>'; return; }
+    var name = logs[logs.length - 1].name || 'Extra workout';
+    main.innerHTML = '<h1>' + esc(name) + '</h1><p class="muted small">An extra workout you added on the log page. It is not in your plan, so the app does not set weights for it.</p>' +
+      '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="xent" data-id="' + l.id + '" style="border-bottom:1px solid #eef0f2;padding:6px 0"><div class="row small" style="justify-content:space-between"><span><b>' + esc(niceDate(l.lateFor || l.date)) + '</b>' + (l.off ? ' (felt off)' : '') + ' · ' + esc(xText(l)) + '</span><span class="row"><button class="btn sec sm" data-act="xedit">Edit</button><button class="btn warn sm" data-act="xdel">Delete</button></span></div><div class="xed"></div></div>'; }).join('') +
+      '<div class="row" style="margin-top:12px"><a class="btn sec" href="#/progress">Back to Tracking</a></div>';
+    function find(b) { var lid = b.closest('.xent').getAttribute('data-id'); return st().logs.filter(function (l) { return l.id === lid; })[0]; }
+    main.onclick = function (e) {
+      if (xTableClick(e)) return;
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var act = b.getAttribute('data-act'), l = find(b), ed = $('.xed', b.closest('.xent'));
+      if (!l) return;
+      if (act === 'xdel') { if (!confirm('Delete ' + name + ' from ' + niceDate(l.lateFor || l.date) + '?')) return; st().logs = st().logs.filter(function (x) { return x !== l; }); S.save(); if (window.Sync) Sync.push(); toast('Entry deleted.'); extraPage(id); return; }
+      if (act === 'xedit') { $$('.xed', main).forEach(function (x) { x.innerHTML = ''; }); ed.innerHTML = xTable(l.sets, true) + '<div class="row" style="margin-top:8px"><button class="btn sm" data-act="xsave">Save changes</button><button class="btn sec sm" data-act="xcancel">Cancel</button></div>'; return; }
+      if (act === 'xcancel') { ed.innerHTML = ''; return; }
+      if (act === 'xsave') {
+        var xs = xClean(xSets($('table', ed)));
+        if (!xs.length) { toast('Enter reps for at least one set, or tap Delete.'); return; }
+        l.sets = xs; S.save(); if (window.Sync) Sync.push(); toast('Changes saved.'); extraPage(id);
+      }
+    };
+  }
 
   // ---------- food: weigh-ins, calorie and protein targets, and the meal planner link ----------
   var FD = window.Food;
