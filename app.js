@@ -507,22 +507,10 @@
         '<div id="qnote" class="tip" hidden></div></div>' : '') +
       ids.map(function (id, i) { return BY[id] ? exCard(BY[id], i, opts.sets && opts.sets[id], opts.test, draft.v) : ''; }).join('') +
       '<div id="xbox">' + (draft.x || []).map(xCard).join('') + '</div>' +
-      '<div class="card" id="xadd"><button class="btn sec" id="xopen" type="button">＋ Add workout</button><div id="xform" hidden><label class="field">Workout name<input id="xname" list="xlist" maxlength="40" autocomplete="off" placeholder="Any workout, even one not in your plan"></label>' +
-      '<datalist id="xlist">' + xNames().concat(WORKOUTS.map(function (e) { return e.name; })).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
-      '<div class="row"><button class="btn sm" id="xgo" type="button">Open it</button><button class="btn sec sm" id="xcancel" type="button">Cancel</button></div></div></div>' +
+      '<a class="btn sec" id="xopen" href="#/add">＋ Add workout</a>' +
       (quick ? offBox('offDay2') : offBox('offDay')) +
       '<p class="safety">Stop if it hurts, and check your form.</p><div class="row"><button class="btn" id="saveW">Save workout</button><button class="btn sec" id="clrW">Clear</button></div>';
     function persist() { saveDraft(key, { date: today(), v: collect(main), x: collectX(main), off: $('#offDay').checked }); }
-    function openExtra() {
-      var nm = $('#xname').value.replace(/\s+/g, ' ').trim().slice(0, 40);
-      if (!xId(nm)) { toast('Type the workout\'s name first.'); $('#xname').focus(); return; }
-      if (collectX(main).some(function (x) { return xId(x.name) === xId(nm); })) { toast(nm + ' is already open below.'); return; }
-      $('#xbox').insertAdjacentHTML('beforeend', xCard({ name: nm }));
-      $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false;
-      var c = $('#xbox').lastElementChild; $('.w', c).focus(); c.scrollIntoView({ block: 'center' });
-      persist();
-    }
-    $('#xname').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); openExtra(); } };
     // Fill every set with the planned numbers and tick it. Returns the moves that still need her own numbers.
     function fillPlanned() {
       var need = [];
@@ -564,9 +552,6 @@
       persist();
     };
     main.onclick = function (e) {
-      if (e.target.id === 'xopen') { e.target.hidden = true; $('#xform').hidden = false; $('#xname').focus(); return; }
-      if (e.target.id === 'xcancel') { $('#xname').value = ''; $('#xform').hidden = true; $('#xopen').hidden = false; return; }
-      if (e.target.id === 'xgo') { openExtra(); return; }
       if (e.target.classList.contains('xrm')) {
         var xc = e.target.closest('.xcard'), typed = $$('input.r, input.w', xc).some(function (x) { return String(x.value).trim(); });
         if (typed && !confirm('Remove ' + xc.getAttribute('data-x') + ' and what you typed for it?')) return;
@@ -592,12 +577,14 @@
       }
     };
     // Weight typed on a set carries down to the later sets that are still empty.
-    main.addEventListener('change', function (e) {
+    var carry = function (e) {
       var w = e.target; if (!w.classList || !w.classList.contains('w') || w.tagName !== 'INPUT' || !(parseFloat(w.value) > 0)) return;
       var rowsW = $$('tr[data-s]', w.closest('table')), i = rowsW.indexOf(w.closest('tr'));
       rowsW.slice(i + 1).forEach(function (x) { var wx = $('.w', x); if (wx && !String(wx.value).trim()) wx.value = w.value; });
       persist();
-    });
+    };
+    main.addEventListener('change', carry);
+    cleanups.push(function () { main.removeEventListener('change', carry); }); // never let this page's handler run on the next one
     $('#clrW').onclick = function () { if (confirm('Clear what you typed on this page?')) { localStorage.removeItem(draftKey(key)); route(); } };
     $('#saveW').onclick = function () {
       var v = collect(main), bad = '', oneSide = null, savedIds = [], pending = [], late = opts.lateFor || undefined, off = $('#offDay').checked || undefined;
@@ -660,6 +647,104 @@
     sessionPage(dayTitle(d) + (forIso ? ' (for ' + niceDate(forIso) + ', ' + lateBy + (lateBy === 1 ? ' day' : ' days') + ' late)' : ''), w.items.map(function (it) { return it.ex; }), 'w-' + wid + (forIso ? '-' + forIso : ''), { sets: sets, when: 'next ' + FULL[d] + ' (' + niceDate(nextDate(d)) + ')', nextIso: nextDate(d), lateFor: forIso || '', quick: !already });
   };
 
+  // ---------- calendar: any move on any date, past or future ----------
+  // A move she picks waits in st().added with her typed sets; once saved with reps it is an ordinary extra log,
+  // so planned workouts, past logs and weight advice are never touched.
+  var calMonth = null;
+  function addedOn(iso) { return (st().added || []).filter(function (a) { return a.date === iso; }); }
+  function extrasOn(iso) { return st().logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === iso; }); }
+  function calendarPage() {
+    var main = $('#main'), td = today();
+    if (!calMonth) calMonth = td.slice(0, 7);
+    var y = +calMonth.slice(0, 4), m = +calMonth.slice(5, 7) - 1, first = new Date(y, m, 1), n = new Date(y, m + 1, 0).getDate();
+    var cells = ORDER.map(function (d) { return '<span class="calh">' + DAYS[d] + '</span>'; }).join('');
+    for (var b = (first.getDay() + 6) % 7; b > 0; b--) cells += '<span></span>';
+    for (var d = 1; d <= n; d++) {
+      var iso = calMonth + '-' + String(d).padStart(2, '0'), has = addedOn(iso).length || extrasOn(iso).length;
+      cells += '<a class="cald' + (iso === td ? ' today' : '') + (has ? ' has' : '') + '" href="#/add/' + iso + '" aria-label="' + esc(niceDate(iso)) + (has ? ', has workouts' : '') + '">' + d + '</a>';
+    }
+    main.innerHTML = '<h1>Pick a date</h1><div class="card"><div class="calnav"><button type="button" class="btn sec" data-m="-1" aria-label="Previous month">‹</button><b>' +
+      esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })) + '</b><button type="button" class="btn sec" data-m="1" aria-label="Next month">›</button></div><div class="cal">' + cells + '</div></div>' +
+      '<button type="button" class="btn sec" id="calback">Back</button>';
+    main.onclick = function (e) {
+      if (e.target.id === 'calback') { history.back(); return; }
+      var b = e.target.closest('button[data-m]'); if (!b) return;
+      var t = new Date(y, m + +b.getAttribute('data-m'), 1);
+      calMonth = E.isoDay(t.getTime()).slice(0, 7); calendarPage();
+    };
+  }
+  function datePage(iso) {
+    var main = $('#main');
+    calMonth = iso.slice(0, 7);
+    var seen = {}, moves = [];
+    xNames().sort().concat(ALL.slice().sort(byName).map(function (e) { return e.name; })).forEach(function (n) { var k = xId(n); if (k && !seen[k]) { seen[k] = 1; moves.push(n); } });
+    moves.sort(function (a, b) { return a.localeCompare(b); });
+    main.innerHTML = '<h1>' + esc(niceDate(iso)) + '</h1><div class="row"><a class="btn sec" href="#/add">‹ Calendar</a></div><div id="dents"></div>' +
+      '<label class="field">Find<input id="pfind" type="search" maxlength="40" autocomplete="off"></label><button type="button" class="btn sm" id="pown" hidden></button>' +
+      '<div class="card" id="plist">' + moves.map(function (n) { return '<button type="button" class="pmove" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+    function draw() {
+      $('#dents').innerHTML = addedOn(iso).map(function (a) {
+        return '<div class="card dent" data-id="' + a.id + '"><div class="row" style="justify-content:space-between"><b>' + esc(a.name) + '</b><button type="button" class="btn warn sm" data-act="rm">Remove</button></div>' +
+          xTable(a.sets, true) + '<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="save">Save</button></div></div>';
+      }).join('') + extrasOn(iso).map(function (l) {
+        return '<div class="card dent" data-id="' + l.id + '"><div class="row" style="justify-content:space-between"><b>' + esc(l.name) + '</b><span class="good small">✓ Saved</span></div><div class="small">' + esc(xText(l)) + '</div>' +
+          '<div class="xed"></div><div class="row xbtns" style="margin-top:8px"><button type="button" class="btn sec sm" data-act="edit">Edit</button><button type="button" class="btn warn sm" data-act="del">Delete</button></div></div>';
+      }).join('');
+    }
+    function entry(el) { var id = el.closest('.dent').getAttribute('data-id'); return addedOn(iso).concat(extrasOn(iso)).filter(function (x) { return x.id === id; })[0]; }
+    // Keep what she has typed on the not-yet-saved cards.
+    function keep() {
+      $$('.dent', main).forEach(function (c) { var a = addedOn(iso).filter(function (x) { return x.id === c.getAttribute('data-id'); })[0]; if (a) a.sets = xSets($('table', c)).map(function (s) { return { w: s.w, r: s.r }; }); });
+      S.save();
+    }
+    function pushed() { if (window.Sync) Sync.push(); }
+    function add(name) {
+      var a = addedOn(iso).filter(function (x) { return xId(x.name) === xId(name); })[0];
+      if (!a) { a = { id: S.uid(), date: iso, name: name, sets: [] }; st().added = (st().added || []).concat([a]); S.save(); pushed(); draw(); }
+      $('#pfind').value = ''; $('#pown').hidden = true; $$('.pmove', main).forEach(function (b) { b.hidden = false; });
+      var c = $('.dent[data-id="' + a.id + '"]', main); c.scrollIntoView({ block: 'center' });
+      toast(name + ' added.');
+    }
+    function typedName() { return $('#pfind').value.replace(/\s+/g, ' ').trim().slice(0, 40); }
+    draw();
+    main.oninput = function (e) {
+      if (e.target.id === 'pfind') {
+        var q = typedName().toLowerCase();
+        $$('.pmove', main).forEach(function (b) { b.hidden = !!q && b.getAttribute('data-n').toLowerCase().indexOf(q) < 0; });
+        var own = $('#pown'), k = xId(q);
+        own.hidden = !k || !!seen[k]; own.textContent = '＋ Add “' + typedName() + '”';
+        return;
+      }
+      if (e.target.closest('.dent') && !e.target.closest('.xed')) keep();
+    };
+    main.onclick = function (e) {
+      var p = e.target.closest('.pmove');
+      if (p) { add(p.getAttribute('data-n')); return; }
+      if (e.target.id === 'pown') { add(typedName()); return; }
+      var inCard = e.target.closest('.dent'); if (!inCard) return;
+      if (xTableClick(e)) { if (!e.target.closest('.xed')) { keep(); pushed(); } return; }
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var act = b.getAttribute('data-act'), x = entry(b); if (!x) return;
+      if (act === 'rm') {
+        if ($$('input', inCard).some(function (i) { return String(i.value).trim(); }) && !confirm('Remove ' + x.name + ' and what you typed for it?')) return;
+        st().added = st().added.filter(function (a) { return a.id !== x.id; }); S.save(); pushed(); draw(); return;
+      }
+      if (act === 'save' || act === 'xsave') {
+        var sets = xClean(xSets($('table', inCard)));
+        if (!sets.length) { toast('Enter reps first.'); return; }
+        if (act === 'save') {
+          st().added = st().added.filter(function (a) { return a.id !== x.id; });
+          st().logs.push({ id: x.id, ex: xId(x.name), name: x.name, extra: true, date: iso, sets: sets, t: Date.now() });
+        } else x.sets = sets;
+        S.save(); pushed(); toast('Saved.'); draw(); return;
+      }
+      if (act === 'del') { if (!confirm('Delete ' + x.name + ' from ' + niceDate(iso) + '?')) return; st().logs = st().logs.filter(function (l) { return l !== x; }); S.save(); pushed(); toast('Entry deleted.'); draw(); return; }
+      if (act === 'edit') { draw(); var c = $('.dent[data-id="' + x.id + '"]', main); $('.xbtns', c).hidden = true; $('.xed', c).innerHTML = xTable(x.sets, true) + '<div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-act="xsave">Save changes</button><button type="button" class="btn sec sm" data-act="xcancel">Cancel</button></div>'; return; }
+      if (act === 'xcancel') draw();
+    };
+  }
+  V.add = function (iso) { setList(null); if (/^\d{4}-\d\d-\d\d$/.test(iso || '')) datePage(iso); else calendarPage(); };
+
   // ---------- today ----------
   function weekStart(ms) { var dt = new Date(E.toDay(E.isoDay(ms))); var back = (dt.getDay() + 6) % 7; dt.setDate(dt.getDate() - back); return dt; }
   V.today = function () {
@@ -667,7 +752,7 @@
     var s = st(), main = $('#main');
     if (!s.settings.welcomed) return welcome();
     var dow = new Date().getDay(), its = dayItems(dow), td = today();
-    var lastDone = s.logs.length ? s.logs[s.logs.length - 1].date : null;
+    var lastDone = s.logs.reduce(function (a, l) { return l.date <= td && l.date > a ? l.date : a; }, '') || null;
     var html = '<h1>Today</h1><p class="muted">' + niceDate(td) + (lastDone ? ' · last workout ' + niceDate(lastDone) : '') + '</p>';
     if (its.length) {
       var dd = dayDone(dow, td), all = dd.n === dd.of;
@@ -680,6 +765,8 @@
     }
     var xToday = s.logs.filter(function (l) { return l.extra && (l.lateFor || l.date) === td; });
     if (xToday.length) html += '<div class="card"><b>Extra workouts today</b>' + xToday.map(function (l) { return '<div class="mv ok"><span class="mk">✓</span><span><a href="#/progress/' + encodeURIComponent(l.ex) + '">' + esc(l.name) + '</a><span class="small presc2">' + esc(xText(l)) + '</span></span></div>'; }).join('') + '<div class="muted small">Tap one to edit or delete it.</div></div>';
+    var waiting = addedOn(td);
+    if (waiting.length) html += '<div class="card"><b>Added today</b>' + waiting.map(function (a) { return '<div class="mv"><span class="mk">○</span><span><a href="#/add/' + td + '">' + esc(a.name) + '</a></span></div>'; }).join('') + '</div>';
     // missed days in the last week: make it up late, or skip it
     var start = s.plan.start || td, miss = [];
     for (var back = 7; back >= 1; back--) {
@@ -1108,7 +1195,7 @@
     var parts = (location.hash.replace(/^#\/?/, '') || home).split('/').map(decodeURIComponent);
     var v = parts[0];
     if (v === 'workout' || (EMB && /^(dobby|meals|budget|key|link)$/.test(v))) { v = 'today'; parts = ['today']; }
-    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby', 'new': 'jobs', answer: 'jobs' }[v] || v;
+    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', add: 'today', link: 'food', key: 'dobby', 'new': 'jobs', answer: 'jobs' }[v] || v;
     if (!V[v] || (railKey === 'jobs' && !DobbyLink.key())) { v = home; railKey = home; parts = [home]; }
     if (SECS[v]) {   // a bare or unknown section opens the tab's first page, and the address says so
       railKey = v + '/' + okSec(v, parts[1]);
