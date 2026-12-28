@@ -179,9 +179,9 @@
     const opt = optionsOrFallback(ex.equip, ctx.eq, ctx.units);
     out.assumed = opt.assumed;
     if (!last) {
-      const s = startWeight(ex, ctx.profile, ctx.eq, ctx.units);
-      return Object.assign(out, { mode: 'test', weight: s.weight, target: null,
-        msg: 'First time: a quick strength test. Warm up, then pick ' + fmt(s.weight, ctx.units) + (ex.equip === 'dumbbell' ? ' in each hand' : '') + ' and do as many good reps as you can (stop at 15, or when the next rep would be sloppy). Log the weight and reps you actually did.' });
+      // No strength test (Misty 2026-12-26): she picks her own weight and logs each set.
+      return Object.assign(out, { mode: 'start', weight: null, target: lo, assumed: false,
+        msg: 'First time: pick your own weight' + (ex.equip === 'dumbbell' ? ' (each hand)' : '') + ', one you can lift ' + lo + ' to ' + hi + ' times with good form. Type the weight and reps for each set. Add as many sets as you want.' });
     }
     const gap = daysBetween(last.date, today);
     let W, e1, reason = '';
@@ -189,7 +189,7 @@
     else { W = sessionWeight(last); e1 = bestE1(last); }
     Object.assign(out, { e1: round2(e1), from: W });
 
-    if (gap > 60) { const t = atOrBelow(opt.list, W * 0.8) || opt.list[0]; return Object.assign(out, { mode: 'test', weight: t, target: null, gap, msg: 'It has been ' + gap + ' days. Start fresh with a new strength test at ' + fmt(t, ctx.units) + '.' }); }
+    if (gap > 60) { const t = atOrBelow(opt.list, W * 0.7) || opt.list[0]; return Object.assign(out, { mode: 'back', weight: t, target: lo, gap, msg: 'It has been ' + gap + ' days. Start light at ' + fmt(t, ctx.units) + ' (or pick your own weight) for ' + lo + ' to ' + hi + ' reps, and build back up.' }); }
     if (gap > 30 || gap > 14) {
       const f = gap > 30 ? 0.8 : 0.9, t = atOrBelow(opt.list, W * f) || opt.list[0];
       return Object.assign(out, { mode: 'back', weight: t, target: lo, gap, msg: 'It has been ' + gap + ' days, so ease back in at ' + fmt(t, ctx.units) + ' for ' + lo + ' to ' + hi + ' reps.' });

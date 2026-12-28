@@ -51,6 +51,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:6px 0;line-height:1.45}
 table.sets{border-collapse:collapse;width:100%;font-size:15px}
 table.sets td,table.sets th{padding:4px;text-align:center;border-bottom:1px solid #eef0f2}
 table.sets input{width:100%;max-width:90px;border:1px solid var(--line);border-radius:8px;padding:7px 4px;text-align:center;font-size:16px}
+table.sets .delset{background:none;border:1px solid var(--line);border-radius:8px;color:#b71c1c;font-size:15px;line-height:1;padding:7px 9px;cursor:pointer}
 .tip{border-left:4px solid var(--accent);background:#eef5fc;padding:8px 10px;border-radius:0 10px 10px 0;margin:8px 0;font-size:14.5px;line-height:1.4}
 .tip.up{border-color:var(--good);background:#ecf7f0}.tip.down{border-color:var(--warn);background:#fdf6e9}
 .big{font-size:26px;font-weight:700}
