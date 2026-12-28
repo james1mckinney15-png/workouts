@@ -78,3 +78,36 @@ window.ME = {
     'Miss Misty has arrived! Dobby straightens up and smiles.'
   ]
 };
+
+// One-off reminder (Drew 2026-12-27): stays at the bottom of the app, on every page, until Done is tapped.
+// It lives here because me.js is Misty's only; Done is remembered under a name no update clears.
+(function () {
+  var KEY = 'mh-remind-kccu';
+  if (/[?&]owner=drew(?:&|#|$)/.test(location.search)) return;
+  try { if (localStorage.getItem(KEY)) return; } catch (e) {}
+  var css = document.createElement('style');
+  css.textContent =
+    '#mhRemind{position:fixed;left:0;right:0;bottom:0;z-index:24;box-sizing:border-box;display:flex;gap:12px;align-items:center;' +
+    'padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));background:#1b1e2b;color:#e9ebf2;border-top:3px solid #d4a53c;font:15px/1.4 system-ui,sans-serif}' +
+    '#mhRemind p{margin:0;flex:1;min-width:0}#mhRemind b{display:block;color:#d4a53c}' +
+    '#mhRemind button{flex:0 0 auto;min-width:72px;min-height:48px;border:0;border-radius:12px;background:#d4a53c;color:#1a1405;font:650 16px system-ui,sans-serif}' +
+    '#app,#app.dobbymode.elfon{height:calc(var(--vvh,100dvh) / var(--z,1) - var(--mhr,0px))}' +
+    '#elfBtn{bottom:calc(16px + var(--safe-b) + var(--mhr,0px))}body:has(.timer) #elfBtn{bottom:calc(76px + var(--safe-b) + var(--mhr,0px))}' +
+    '.timer{bottom:calc(12px + var(--safe-b) + var(--mhr,0px))}.toast{bottom:calc(20px + var(--safe-b) + var(--mhr,0px))}' +
+    '.tabframe{min-height:calc(100dvh / var(--z,1) - 70px - var(--mhr,0px))}' +
+    'body.typing{--mhr:0px}body.typing #mhRemind{display:none}';
+  document.head.appendChild(css);
+  var box = document.createElement('div'); box.id = 'mhRemind'; box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Reminder');
+  box.innerHTML = '<p><b>Dobby reminds Miss Misty</b>Go into Kimberly Clark and set the weekly $125 loan payments back up.</p><button type="button">Done</button>';
+  document.body.appendChild(box);
+  var size = function () { if (box.offsetHeight) document.documentElement.style.setProperty('--mhr', box.offsetHeight + 'px'); };
+  var watch = window.ResizeObserver ? new ResizeObserver(size) : null;
+  if (watch) watch.observe(box);
+  size();
+  box.querySelector('button').addEventListener('click', function () {
+    try { localStorage.setItem(KEY, new Date().toISOString()); } catch (e) {}
+    if (watch) watch.disconnect();
+    box.remove(); css.remove(); document.documentElement.style.removeProperty('--mhr');
+    window.dispatchEvent(new Event('resize'));
+  });
+})();
