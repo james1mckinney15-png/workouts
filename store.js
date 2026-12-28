@@ -59,6 +59,7 @@
       eq: { dumbbells: [], barbell: null, machine: null, cable: null, plates: [], bands: [] },
       plan: normPlan({}),                  // workouts: 7 day routines [{id:'d0'..'d6', name, label, days:[d], items:[{ex, sets}]}], saved: [{ex, sets}]
       logs: [],                            // [{id, ex, date, sets:[{w, r}], test, note, t, lateFor:'YYYY-MM-DD' when a missed day was made up}]
+      added: [],                           // [{id, date, name, sets:[{w, r}]}] moves picked on the calendar, not yet saved with reps
       skips: [],                           // [{date:'YYYY-MM-DD', day:0..6}] days she chose to skip
       weighins: [],                        // [{date:'YYYY-MM-DD', kg}] one a day (see food.js)
       food: { goal: '', weeks: '', goalKg: '', activity: 'low', bf: '', adj: 0, adjOn: '', note: '' }, // calorie goal setup
@@ -66,6 +67,7 @@
     };
   }
   function cleanWeighins(a) { var by = {}; (Array.isArray(a) ? a : []).forEach(function (x) { if (x && /^\d{4}-\d\d-\d\d$/.test(x.date) && +x.kg > 20 && +x.kg < 300) by[x.date] = { date: x.date, kg: +x.kg }; }); return Object.keys(by).sort().map(function (k) { return by[k]; }); }
+  function cleanAdded(a) { return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.name === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.date) && Array.isArray(x.sets); }) : []; }
   function cleanSkips(a) { return Array.isArray(a) ? a.filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.date) && x.day >= 0 && x.day <= 6; }) : []; }
   function load() {
     if (!KEY) return blank();
@@ -76,6 +78,7 @@
       ['profile', 'settings', 'eq', 'plan'].forEach(function (k) { b[k] = Object.assign(b[k], s[k] || {}); });
       b.plan = normPlan(b.plan);
       b.logs = Array.isArray(s.logs) ? s.logs : [];
+      b.added = cleanAdded(s.added);
       b.skips = cleanSkips(s.skips);
       b.weighins = cleanWeighins(s.weighins);
       b.food = Object.assign(b.food, s.food && typeof s.food === 'object' ? s.food : {});
@@ -105,6 +108,7 @@
     ['profile', 'settings', 'eq', 'plan'].forEach(function (k) { b[k] = Object.assign(b[k], o[k] || {}); });
     b.plan = normPlan(b.plan);
     b.logs = o.logs;
+    b.added = cleanAdded(o.added);
     b.skips = cleanSkips(o.skips);
     b.weighins = cleanWeighins(o.weighins);
     b.food = Object.assign(b.food, o.food && typeof o.food === 'object' ? o.food : {});
