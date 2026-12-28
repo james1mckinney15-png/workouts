@@ -18,7 +18,7 @@
   }
   // Who is using the app right now: picked when the app opens (kept until it is closed),
   // or remembered on this phone if they ticked "Always open as ...".
-  var who = /[?&]owner=drew(?:&|#|$)/.test(location.search) ? 'drew' : 'misty';
+  var who = /[?&]owner=drew(?:&|#|$)/.test(location.search) || (window.ME && ME.who === 'drew') ? 'drew' : 'misty';
   var KEY = who ? PEOPLE[who].key : null;
   var FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // The plan is one routine per weekday: workouts[d] has id 'd'+d and days [d] (0 = Sunday).

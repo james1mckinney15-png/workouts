@@ -5,12 +5,12 @@
   // Replies come from ntfy.sh (subscribing works from a web page). Sending goes to the Dobby relay (Apps Script web app),
   // because ntfy.sh refuses posts from other websites. RELAY is the relay's /exec address (not a secret).
   var RELAY = 'https://script.google.com/macros/s/AKfycbzFafMYpkfeOdRrn2qVI7JB-MuIhx5HUsZ4pAWP3w1j4PA0BQB4un7rxCTuNAW78WCm/exec';
-  var NTFY = 'https://ntfy.sh', KEY = 'mh-dobby-key', SINCE = 'mh-dobby-since', SEEN = 'mh-dobby-seen';   // mh-: Drew's Dobby app shares this origin and uses dobby-key
+  var NTFY = 'https://ntfy.sh', KEY = ME.K.key, SINCE = ME.K.since, SEEN = ME.K.seen;   // names from me.js: both Dobby apps share this origin, each has its own
   // wk-mh-9 renamed dobby-* to mh-dobby-* with no carry-over, so phones linked before it came up "not linked".
   // Carry the old key over once, only where her old app left its own marks (dobby-tasks / dobby-greet-recent; Drew's app never writes those).
   // mh-dobby-moved=1 until the listener answers as Misty (dobby.js then copies her old chat); a wrongkey answer drops the key.
   try {
-    if (!localStorage.getItem(KEY) && localStorage.getItem('dobby-key') && localStorage.getItem('mh-dobby-nocarry') !== localStorage.getItem('dobby-key') && (localStorage.getItem('dobby-tasks') !== null || localStorage.getItem('dobby-greet-recent') !== null)) {
+    if (ME.carry && !localStorage.getItem(KEY) && localStorage.getItem('dobby-key') && localStorage.getItem('mh-dobby-nocarry') !== localStorage.getItem('dobby-key') && (localStorage.getItem('dobby-tasks') !== null || localStorage.getItem('dobby-greet-recent') !== null)) {
       localStorage.setItem(KEY, localStorage.getItem('dobby-key')); localStorage.setItem('mh-dobby-moved', '1');
     }
   } catch (e) {}
