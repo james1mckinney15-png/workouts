@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#20384f">
-<meta name="app-version" content="wk-mh-23">
+<meta name="app-version" content="wk-mh-24">
 <meta name="app-clean" content="mh-dobby-chat mh-dobby-greet-recent">
 <meta name="color-scheme" content="light">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,12 +26,13 @@
 </div>
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast" hidden></div>
+<script src="me.js"></script>
 <script>
 // ?owner=drew is Drew's own Workout pages inside his Dobby: no chat, no update popup, no service worker (his Dobby does those).
 // ver.js does nothing without the app-version meta, so it is taken out for him.
-var DREW = /[?&]owner=drew(?:&|#|$)/.test(location.search);
+var EMB = /[?&]owner=drew(?:&|#|$)/.test(location.search);
 function inc(f) { document.write('<script src="' + f + '"><\/script>'); }
-if (DREW) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm.remove(); }
+if (EMB) { var vm = document.querySelector('meta[name=app-version]'); if (vm) vm.remove(); }
 </script>
 <script src="ver.js"></script>
 <script src="pics.js"></script>
@@ -46,7 +47,7 @@ if (DREW) { var vm = document.querySelector('meta[name=app-version]'); if (vm) v
 <script src="food.js"></script>
 <script src="fitlink.js"></script>
 <script src="body3d.js"></script>
-<script>if (!DREW) { inc('wire.js'); inc('link.js'); inc('castle.js'); inc('elf-lab.js'); inc('dobby.js'); }</script>
+<script>if (!EMB) ['wire', 'link', 'castle', 'elf-lab', 'jobs', 'jobs-page', 'dobby'].forEach(function (f) { inc(f + '.js'); });</script>
 <script src="app.js"></script>
 </body>
 </html>

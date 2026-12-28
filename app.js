@@ -54,32 +54,46 @@
   // ---------- menu ----------
   var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
   // One Dobby app (ticket 1909 part 4): Meals and Budget are built-in tabs next to the Health pages, all from the three-line menu.
-  var TABS = [['dobby', '🧝', 'Dobby'], ['meals', '🥘', 'Meals'], ['budget', '💰', 'Budget']];
-  var DREW = S.who() === 'drew'; // Drew's own Workout pages (?owner=drew): only the Workout pages, no chat, no Meals or Budget
+  var ME = window.ME, JOBS = !!(ME.jobs && window.DobbyJobs), DOBBY = ['dobby', '🧝', 'Dobby'];
+  var EMB = !!window.EMB; // ?owner=drew: only the Workout pages, no chat, no Meals or Budget
+  // The planner page's own sections (its TABS / PTABS keys), shown inside the app; def = the one a bare #/meals or #/budget opens.
+  var SECS = {
+    meals: { name: 'Meals', def: 'check', list: [['check', '🍽️', 'Dinner check'], ['meals', '🥘', 'Week\'s meals'], ['list', '🛒', 'Shopping list'], ['food', '📒', 'Food log']] },
+    budget: { name: 'Budget', def: 'home', list: [['misty', '❓', 'Misty\'s question'], ['home', '🏠', 'Home'], ['accounts', '🏦', 'Accounts'], ['spending', '💸', 'Spending'], ['cats', '🗂️', 'Budget amounts'], ['charges', '🧾', 'Charges'], ['save', '🐷', 'Bill savings'], ['rules', '📏', 'Rules'], ['new', '🏷️', 'Uncategorized'], ['alerts', '🔔', 'Alerts'], ['recalc', '🔄', 'Recalc'], ['info', 'ℹ️', 'Information']] }
+  };
+  function secOf(which, k) { return SECS[which] ? SECS[which].list.filter(function (s) { return s[0] === k; })[0] : null; }
   var HEALTH = MENU.map(function (m) { return m[0]; }).concat(['group', 'area', 'log', 'do']); // every route that belongs to Workout
   function link(m, active) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }
-  // Three own sections: Meals, Budget, Workout. Workout is a heading button that folds open to show every workout page;
-  // it starts open when the page showing now is a workout page.
+  // Headings (Meals, Budget, Workout, More apps) only fold open or shut, one at a time; the one holding the page showing now starts open.
   function menuHtml(active, withDobby) {
-    var open = HEALTH.indexOf(active) >= 0, pages = MENU.map(function (m) { return link(m, active); }).join('');
-    if (DREW) return '<div class="navlinks"><div class="navhd">Workout</div>' + pages + '</div>';
-    return '<div class="navlinks">' + TABS.filter(function (t) { return withDobby || t[0] !== 'dobby'; }).map(function (t) { return link(t, active); }).join('') +
-      '<button type="button" class="navsec' + (open ? ' open' : '') + '" id="navWk" aria-expanded="' + open + '">Workout <span aria-hidden="true">▾</span></button>' +
-      '<div class="navsub" id="navSub"' + (open ? '' : ' hidden') + '>' + pages + '</div></div>';
+    var pages = MENU.map(function (m) { return link(m, active); }).join('');
+    if (EMB) return '<div class="navlinks"><div class="navhd">Workout</div>' + pages + '</div>';
+    var fold = function (k, name, open, items) {
+      return '<button type="button" class="navsec' + (open ? ' open' : '') + '" data-sec="' + k + '" aria-expanded="' + open + '" aria-controls="nav-' + k + '">' + name + ' <span aria-hidden="true">▾</span></button>' +
+        '<div class="navsub" id="nav-' + k + '"' + (open ? '' : ' hidden') + '>' + items + '</div>';
+    };
+    return '<div class="navlinks">' + (withDobby ? link(DOBBY, active) : '') +
+      Object.keys(SECS).map(function (w) { return fold(w, SECS[w].name, active.split('/')[0] === w, SECS[w].list.map(function (s) { return link([w + '/' + s[0], s[1], s[2]], active); }).join('')); }).join('') +
+      fold('workout', 'Workout', HEALTH.indexOf(active) >= 0, pages) +
+      (ME.more.length ? fold('more', 'More apps', false, ME.more.map(function (n) { return '<span class="soon">' + esc(n) + '<em>Coming soon</em></span>'; }).join('')) : '') + '</div>';
   }
   function wireMenu() {
-    var b = $('#navWk'); if (!b) return;
-    b.onclick = function (e) { e.stopPropagation(); var s = $('#navSub'), o = s.hidden; s.hidden = !o; b.classList.toggle('open', o); b.setAttribute('aria-expanded', o); };
+    $$('#rail .navsec').forEach(function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation(); var was = b.classList.contains('open');
+        $$('#rail .navsec').forEach(function (x) { var o = x === b && !was; x.classList.toggle('open', o); x.setAttribute('aria-expanded', o); $('#nav-' + x.getAttribute('data-sec')).hidden = !o; });
+      };
+    });
   }
   function renderRail(active) {
-    if (active === 'dobby') {
-      // Dobby chat is the first screen: only a small three-line button, which opens Meals, Budget and every health page.
-      $('#rail').innerHTML = '<button type="button" class="dmenubtn" id="navBtn" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>' + menuHtml(active, false);
+    if (active === 'dobby' || active === 'jobs') {
+      // Dobby chat is the first screen (the jobs pages look the same): only a small three-line button, which opens every section.
+      $('#rail').innerHTML = '<button type="button" class="dmenubtn" id="navBtn" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>' + menuHtml(active, active === 'jobs');
       $('#navBtn').onclick = function (e) { e.stopPropagation(); var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
       wireMenu();
       return;
     }
-    var cur = TABS.concat(MENU).filter(function (m) { return m[0] === active; })[0] || MENU[0];
+    var at = active.split('/'), cur = secOf(at[0], at[1]) || MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
     // Phone: one "Menu" button on top opens the tabs and pages as a 3-across grid. Computer: the left rail as before.
     $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Menu</span></button>' + menuHtml(active, true);
     $('#navBtn').onclick = function () { var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
@@ -943,8 +957,7 @@
   // setup link from Drew: #/link/<planner address>. Saves the address, opens Food and tests the link.
   V.link = function (u) {
     var s = st();
-    if (S.who() !== 'misty') { toast('That setup link is for Misty. Tap your name in the menu, switch to Misty, then open the link again.'); location.replace('#/food'); return; }
-    if (!window.FitLink || !FitLink.okUrl(u || '')) { toast('That setup link is not complete. Ask Drew to send it again.'); location.replace('#/food'); return; }
+    if (!window.FitLink || !FitLink.okUrl(u || '')) { toast(ME.askAgain); location.replace('#/food'); return; }
     s.settings.fitUrl = u; s.food.linkStatus = 'Testing the meal planner link…'; S.save();
     location.replace('#/food');
     FitLink.test(u, s.settings.fitKey).then(function (j) {
@@ -1017,31 +1030,75 @@
   // Meals and Budget tabs: the same meal planner and budget page (same Budget sheet data, nothing built twice), opened inside the app
   // in Dobby's colors. The web address is the meal planner link already saved on this phone (Food page setup), never in this public code.
   function plannerUrl() { return st().settings.fitUrl || ''; }
-  function tabPage(which) {
+  var fr = null;   // the frame showing now: { el, which, sec, url, at, ready, src, origin, dirty, t }
+  function okSec(which, sec) { return secOf(which, sec) ? sec : SECS[which].def; }
+  function tabPage(which, sec) {
     setList(null);
-    var u = plannerUrl(), name = which === 'meals' ? 'Meals' : 'Budget';
+    sec = okSec(which, sec);
+    var u = plannerUrl(), name = secOf(which, sec)[2];
+    var f = $('#tabF');
+    if (f && fr && fr.el === f) { goSec(which, sec); return; }
+    fr = null;
     if (!u || !window.FitLink || !FitLink.okUrl(u)) {
-      $('#main').innerHTML = '<div class="tabwrap"><div class="card tabmiss"><h2>' + name + '</h2><p>Dobby needs the meal planner link on this phone first. Open the setup link Drew sent once, or paste it here.</p>' +
+      $('#main').innerHTML = '<div class="tabwrap"><div class="card tabmiss"><h2>' + name + '</h2><p>' + esc(ME.tabMiss) + '</p>' +
         '<label class="field">Meal planner web address<input id="tabU" placeholder="https://script.google.com/macros/s/…/exec"></label><button type="button" id="tabSave">Save</button></div></div>';
       $('#tabSave').onclick = function () { var v = $('#tabU').value.trim(); if (!window.FitLink || !FitLink.okUrl(v)) { toast('That is not a meal planner link.'); return; } st().settings.fitUrl = v; S.save(); route(); };
       return;
     }
-    var src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&tod=' + tod();
-    // &t= is the open time: the frame is loaded again (new t) each time the app opens or comes back, so the planner shows fresh numbers.
-    $('#main').innerHTML = '<div class="tabwrap"><div class="tabload" id="tabLoad">Dobby is opening ' + name + '…</div><iframe class="tabframe" id="tabF" title="' + name + '" data-src="' + esc(src) + '" src="' + esc(src + '&t=' + Date.now()) + '"></iframe></div>';
+    $('#main').innerHTML = '<div class="tabwrap"><div class="tabload" id="tabLoad">Dobby is opening ' + esc(name) + '…</div><iframe class="tabframe" id="tabF"></iframe></div>';
+    fr = { el: $('#tabF'), url: u };
+    loadSec(which, sec);
     $('#tabF').onload = function () { var l = $('#tabLoad'); if (l) l.remove(); };
     if (!navigator.onLine) $('#tabLoad').textContent = name + ' needs signal. Dobby will open it when the phone is back online.';
   }
-  V.meals = function () { tabPage('meals'); };
-  V.budget = function () { tabPage('budget'); };
+  // &t= is the open time: the frame is loaded again (new t) each time the app opens or comes back, so the planner shows fresh numbers.
+  function loadSec(which, sec) {
+    clearTimeout(fr.t);
+    fr.which = which; fr.sec = sec; fr.at = Date.now(); fr.ready = fr.dirty = false; fr.src = null;
+    fr.el.title = secOf(which, sec)[2];
+    fr.el.src = fr.url + (fr.url.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&sec=' + sec + '&tod=' + tod() + '&t=' + fr.at;
+  }
+  // Another section: ask the open frame to switch. It answers {dobby:'sec'}; no answer in 1.5 s: load it fresh.
+  function goSec(which, sec) {
+    if (fr.which === which && fr.sec === sec) return;
+    if (!fr.ready) return loadSec(which, sec);
+    var me = fr; clearTimeout(fr.t);
+    fr.want = which + '/' + sec;
+    try { fr.src.postMessage({ dobby: 'go', tab: which, sec: sec }, fr.origin); } catch (e) { return loadSec(which, sec); }
+    fr.t = setTimeout(function () { if (fr === me && document.contains(me.el)) loadSec(which, sec); }, 1500);
+  }
+  // Only the planner frame may talk to the app, and only with these words: ready, sec, dirty.
+  window.addEventListener('message', function (e) {
+    var d = e.data, f = $('#tabF'), w = e.source, i;
+    if (!f || !fr || fr.el !== f || !d || typeof d !== 'object' || !/^(ready|sec|dirty)$/.test(d.dobby)) return;
+    if (!/^https:\/\/([\w-]+\.)*googleusercontent\.com$/.test(e.origin) && e.origin !== 'https://script.google.com') return;
+    for (i = 0; i < 5 && w && w !== f.contentWindow; i++) { if (w === w.parent) return; w = w.parent; }   // Google wraps the page in frames of its own
+    if (w !== f.contentWindow) return;
+    if (d.dobby === 'dirty') { fr.dirty = !!d.on; return; }
+    if (!secOf(d.tab, d.sec)) return;
+    if (d.dobby === 'ready') { fr.ready = true; fr.src = e.source; fr.origin = e.origin; }
+    else if (fr.want && fr.want !== d.tab + '/' + d.sec) return;   // an older answer: a newer switch is on its way
+    clearTimeout(fr.t); fr.want = '';
+    if (fr.which === d.tab && fr.sec === d.sec && location.hash === '#/' + d.tab + '/' + d.sec) return;
+    fr.which = d.tab; fr.sec = d.sec; fr.el.title = secOf(d.tab, d.sec)[2];
+    history.replaceState(null, '', '#/' + d.tab + '/' + d.sec);
+    renderRail(d.tab + '/' + d.sec);
+  });
+  V.meals = function (sec) { tabPage('meals', sec); };
+  V.budget = function (sec) { tabPage('budget', sec); };
+  if (JOBS) {   // the job box pages (jobs-page.js)
+    V.jobs = function (id) { setList(null); DobbyJobs.page(id); };
+    V['new'] = function () { setList(null); DobbyJobs.newPage(); };
+    V.answer = function (id, say) { setList(null); DobbyJobs.answer(id, say); };
+  }
   // Dobby's colors follow the phone's clock: morning 5-11, noon 11-17, night 17-23, midnight 23-5.
   function tod() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'night' : 'midnight'; }
   function setTod() { var t = tod(); if (document.documentElement.dataset.tod !== t) document.documentElement.dataset.tod = t; }
   setTod(); setInterval(setTod, 300000);
   window.DobbyTod = tod;
   V.dobby = function () { setList(null); if (window.DobbyPage) DobbyPage.render($('#main'), toast); else $('#main').innerHTML = '<p class="muted">Dobby did not load. Check your signal.</p>'; };
-  // install link from Drew: #/key/<key> links this phone to Dobby, then opens the Dobby page
-  V.key = function (k) { if (window.DobbyLink && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyLink.setKey(k); DobbyLink.start(); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
+  // install link: #/key/<key> links this phone to Dobby, then opens the Dobby page
+  V.key = function (k) { if (window.DobbyPage && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyPage.link(k); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
 
   // ---------- router ----------
   function go(h) { location.hash = '#/' + h; }
@@ -1049,13 +1106,20 @@
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) {} });
     closeSheet(); $('#main').onclick = null; $('#main').oninput = null; $('#main').onchange = null;
     $('#app').classList.remove('picking');
-    var home = DREW ? 'today' : 'dobby';
+    var home = EMB ? 'today' : 'dobby';
     var parts = (location.hash.replace(/^#\/?/, '') || home).split('/').map(decodeURIComponent);
     var v = parts[0];
-    if (DREW && /^(dobby|meals|budget|key|link)$/.test(v)) { v = 'today'; parts = ['today']; }
-    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby' }[v] || v;
-    if (!V[v]) { v = home; railKey = home; parts = [home]; }
-    $('#app').classList.toggle('dobbymode', railKey === 'dobby');
+    if (v === 'workout' || (EMB && /^(dobby|meals|budget|key|link)$/.test(v))) { v = 'today'; parts = ['today']; }
+    var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby', 'new': 'jobs', answer: 'jobs' }[v] || v;
+    if (!V[v] || (railKey === 'jobs' && !DobbyLink.key())) { v = home; railKey = home; parts = [home]; }
+    if (SECS[v]) {   // a bare or unknown section opens the tab's first page, and the address says so
+      railKey = v + '/' + okSec(v, parts[1]);
+      if (parts[1] !== okSec(v, parts[1])) { parts[1] = okSec(v, parts[1]); history.replaceState(null, '', '#/' + railKey); }
+    }
+    var kept = !!(SECS[v] && $('#tabF'));   // switching sections inside the open planner frame
+    $('#app').classList.toggle('dobbymode', railKey === 'dobby' || railKey === 'jobs');
+    $('#app').classList.toggle('jobsmode', railKey === 'jobs');
+    if (railKey !== 'dobby') $('#app').classList.remove('elfon');
     $('#app').classList.toggle('tabmode', v === 'meals' || v === 'budget');
     setTod();
     $('#app').classList.remove('navopen');
@@ -1063,6 +1127,7 @@
     V[v](parts[1], parts[2]);
     $('#main').scrollTop = 0;
     // slide the new page in (CSS keyframe on transform/opacity; not View Transitions, which swallow taps)
+    if (kept) return;
     var mn = $('#main'); mn.classList.remove('enter'); void mn.offsetWidth; mn.classList.add('enter');
   }
   // short buzz on Android when a page or tab is picked (no-op elsewhere)
@@ -1075,7 +1140,7 @@
   });
   $('#main').addEventListener('animationend', function (e) { if (e.target === this) this.classList.remove('enter'); });
   // Health pages: round elf-face button bottom right (where the thumb sits for backspace) goes back to the Dobby chat.
-  if (!DREW) (function () {
+  if (!EMB) (function () {
     var HEAD = ['........CP......', '......CCCC......', '.....CCCCCC.....', 's...SSSSSSSS...s', 'ss.SSSSSSSSSS.ss', '.sSSSWWSSWWSSSs.', '..sSSWKSSWKSSs..', '....SSSSSSSS....', '.....SSmmSS.....', '......SSSS......'];
     var PAL = { C: '#d0562a', P: '#ffd84a', S: '#9cc97a', s: '#6f9d55', W: '#f4f4f4', K: '#1a1a1a', m: '#7a2b2b' };
     var r = '';
@@ -1094,8 +1159,8 @@
   document.addEventListener('click', function (e) { var a = $('#app'); if (a.classList.contains('dobbymode') && a.classList.contains('navopen') && !e.target.closest('#rail')) a.classList.remove('navopen'); });
   window.addEventListener('hashchange', route);
   setWidth();
-  // Drew's Dobby passes the meal planner address as ?fit=...: keep it in his own settings, then drop it from the address.
-  if (DREW) {
+  // An embedding Dobby passes the meal planner address as ?fit=...: keep it in the settings, then drop it from the address.
+  if (EMB) {
     try {
       var qs = new URLSearchParams(location.search), fu = qs.get('fit');
       if (fu !== null) {
@@ -1105,14 +1170,14 @@
       }
     } catch (e) {}
   }
+  window.App = { route: route, BY: BY, toast: toast };   // before the first route: jobs.js and jobs-page.js use it
   route();
   // Each time the app opens or comes back: send today's number to the meal planner, and show the Meals tab fresh.
   function onOpen() {
     if (window.FitLink) FitLink.send(true);
-    var f = $('#tabF'); if (f && f.getAttribute('data-src')) f.src = f.getAttribute('data-src') + '&t=' + Date.now();
+    var f = $('#tabF'); if (f && fr && fr.el === f && !fr.dirty && Date.now() - fr.at > 5000) loadSec(fr.which, fr.sec);   // unsaved edits stay put
   }
   onOpen();
   document.addEventListener('visibilitychange', function () { if (!document.hidden) onOpen(); });
-  if (!DREW && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
-  window.App = { route: route, BY: BY };
+  if (!EMB && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
