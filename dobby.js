@@ -105,19 +105,58 @@
     var a = tasks.slice(-8).reverse(); if (!a.length) return '';
     return '<h3>Your jobs</h3>' + a.map(function (t) {
       return '<div class="elc-card"><b>' + esc(t.title) + '</b> <span class="small">' + esc(WORD[t.s] || t.s) + '</span>' + (t.say ? '<div class="small">' + esc(t.say) + '</div>' : '') +
+        ((t.s === 'live' || t.s === 'done') && OPEN[t.to] ? '<button data-open="' + esc(t.to) + '">Open it</button>' : '') +
         (t.undo ? '<button class="sec" data-undo="' + esc(t.id) + '">Undo</button>' : '') + '</div>';
     }).join('');
+  }
+  // "Open it" on a finished job (ticket 1909 part 2): planner and budget jobs open their tab; app jobs reload the app so the new code shows.
+  var OPEN = { planner: '#/meals', budget: '#/budget', health: 'reload', new: 'talk' };
+  function openJob(to) {
+    var w = OPEN[to];
+    if (w === 'talk') return;   // its steps are in the talk below
+    if (ec) ec.closeHistory();
+    if (w === 'reload') { toast('Dobby is loading the newest app…'); var go = function () { location.reload(); };
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).then(go, go); else go(); return; }
+    location.hash = w;
+  }
+
+  // Guided ask (Drew, Dec 25): Add info or Fix something, then which project, then she types; Dobby spells it back (concept card) and her Yes makes the job box ticket.
+  var PROJ = [['meals', 'Meals', 'the meal planner'], ['budget', 'Budget', 'the budget app'], ['health', 'Health', 'my health pages'], ['dobby', 'Dobby', 'my Dobby app'], ['new', 'New idea', 'a new idea of mine']];
+  var guide = { step: 0, kind: '', proj: null };
+  function myProj() { try { return JSON.parse(localStorage.getItem('mh-dobby-projects') || '[]'); } catch (e) { return []; } }
+  function saveProj(a) { try { localStorage.setItem('mh-dobby-projects', JSON.stringify(a.slice(-8))); } catch (e) {} }
+  function guideHtml() {
+    if (guide.step === 0) return esc(greet) + '<div class="elc-guide"><button data-ga="add">Add info</button><button data-ga="fix">Fix something</button></div><div class="small">Or just type below.</div>';
+    if (guide.step === 1) return esc(guide.kind === 'add' ? 'What should Dobby add to, Miss Misty?' : 'What should Dobby fix, Miss Misty?') + '<div class="elc-guide">' +
+      PROJ.map(function (p) { return '<button data-p="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('') +
+      myProj().map(function (n, i) { return '<span class="elc-mine"><button data-pm="' + i + '">' + esc(n) + '</button><button class="sec" data-px="' + i + '" aria-label="Stop showing ' + esc(n) + '">✕</button></span>'; }).join('') +
+      '</div><button class="sec" data-ga="back">Back</button>';
+    return esc('Tell Dobby what you want' + (guide.kind === 'add' ? ' added to ' : ' fixed in ') + guide.proj[1] + ', Miss Misty. Dobby will spell it back before anything is made.') + '<div class="elc-guide"><button class="sec" data-ga="back">Back</button></div>';
+  }
+  function guided(t) {   // her typed words with the choice in front, so the listener knows the project
+    if (guide.step !== 2 || !guide.proj) return t;
+    var p = guide.proj, pre = (guide.kind === 'add' ? 'Add info to ' : 'Fix something in ') + p[2] + ': ';
+    if (p[0] === 'new') { var nm = t.split(/\s+/).slice(0, 3).join(' ').replace(/[^\w '&-]/g, '').slice(0, 24); var a = myProj(); if (nm && a.indexOf(nm) < 0) { a.push(nm); saveProj(a); } }
+    guide = { step: 0, kind: '', proj: null }; if (ec) ec.textarea.placeholder = 'Tell Dobby what you want';
+    return pre + t;
   }
   function historyHtml() {
     return jobsHtml() + '<h3>Talk</h3>' + (chat.length ? chat.map(function (c, i) {
       return '<div class="m ' + (c.w === 'me' ? 'me' : 'dob') + '">' + br(c.x) + '</div>' + (c.concept ? conceptCard(c, i, !c.done) : '');
     }).join('') : '<div class="empty">Nothing said yet.</div>');
   }
-  function onSend(t) {
+  function onSend(t0) {
+    var t = guided(t0);
     send({ t: 'chat', text: t }).then(function (id) { chat.push({ w: 'me', x: t }); waiting[id] = Date.now(); save(); setTimeout(draw, WAIT_MS + 50); draw(); },
       function () { if (ec && !ec.textarea.value) ec.textarea.value = t; });
   }
   function onCards(e) {
+    var g = e.target.closest('[data-ga]'), p = e.target.closest('[data-p]'), pm = e.target.closest('[data-pm]'), px = e.target.closest('[data-px]'), op = e.target.closest('[data-open]');
+    if (op) { openJob(op.getAttribute('data-open')); return; }
+    if (g) { var k = g.getAttribute('data-ga'); if (k === 'back') guide = { step: Math.max(0, guide.step - 1), kind: guide.step > 1 ? guide.kind : '', proj: null }; else guide = { step: 1, kind: k, proj: null }; bubKey = ''; update(); return; }
+    if (p || pm) { guide.proj = p ? PROJ.filter(function (x) { return x[0] === p.getAttribute('data-p'); })[0] : (function (n) { return ['mine', n, 'my ' + n + ' project']; })(myProj()[+pm.getAttribute('data-pm')]); guide.step = 2; bubKey = ''; update();
+      if (ec) { ec.textarea.placeholder = 'Tell Dobby about ' + guide.proj[1]; ec.textarea.focus(); } return; }
+    if (px) { var a = myProj(); a.splice(+px.getAttribute('data-px'), 1); saveProj(a); bubKey = ''; update(); return; }
     var y = e.target.closest('[data-yes]'), f = e.target.closest('[data-fix]'), u = e.target.closest('[data-undo]');
     if (u) { u.disabled = true; send({ t: 'undo', task: u.getAttribute('data-undo') }).then(function () { toast('Dobby will put it back.'); }, function () { u.disabled = false; }); }
     if (y) { var c = chat[+y.getAttribute('data-yes')]; y.disabled = true; send({ t: 'yes', concept: c.concept.id }).then(function (id) { c.done = 'Sent to Dobby.'; waiting[id] = Date.now(); save(); draw(); }, function () { y.disabled = false; }); }
@@ -141,7 +180,7 @@
     var key, html;
     if (b) { key = 'dots'; html = '<span class="elc-dots" aria-label="Dobby is thinking"><i></i><i></i><i></i></span>'; }
     else if (di >= 0) { var c = chat[di]; key = 'm' + di + ':' + (c.done || ''); html = br(c.x) + (c.concept ? conceptCard(c, di, true) : ''); }
-    else { key = 'g'; html = esc(greet); }
+    else { key = 'g' + guide.step + (guide.proj ? guide.proj[0] : ''); html = guideHtml(); }
     if (key !== bubKey) { var quiet = bubKey && bubKey.split(':')[0] === key.split(':')[0]; bubKey = key; ec.bubble(html, { quiet: quiet }); }
     ec.refreshHistory();
   }

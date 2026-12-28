@@ -224,3 +224,30 @@ body:has(#app.dobbymode){background:#12141c;color-scheme:dark}
 @keyframes mh-up{from{transform:translateY(100%)}to{transform:none}}
 #app.dobbymode .elc-hh{padding-left:60px}
 body:has(#app.dobbymode) #toast{top:calc(60px + env(safe-area-inset-top,0px));bottom:auto;background:#1b1e2b;color:#e9ebf2;border:1px solid #2a2d3a;border-left:3px solid #d4a53c;border-radius:14px;box-shadow:0 10px 30px #0008}
+
+/* ---- One Dobby app (ticket 1909 part 4): Dobby's colors on every tab, shifting with the clock (html[data-tod]); same palette as the budget-sheet EMBED block ---- */
+html[data-tod=morning]{--bg:#f5eedf;--card:#fffaf0;--text:#2a2118;--muted:#6b5d48;--line:#e3d7bf;--accent:#9a6a12;--dk:#1d1a16;--dk2:#2b261f}
+html[data-tod=noon]{--bg:#eef1f6;--card:#fff;--text:#161a24;--muted:#5a6273;--line:#d6dbe6;--accent:#8a5f0e;--dk:#151824;--dk2:#232838}
+html[data-tod=night]{--bg:#dcdfeb;--card:#f7f8fc;--text:#151826;--muted:#535a70;--line:#c4c8d8;--accent:#7a5410;--dk:#12141c;--dk2:#1f2230}
+html[data-tod=midnight]{--bg:#c9cddd;--card:#eef0f6;--text:#10121c;--muted:#4a5066;--line:#b3b8cb;--accent:#6e4c0e;--dk:#0b0c12;--dk2:#191b26}
+html[data-tod] body,html[data-tod] #app:not(.dobbymode){background:var(--bg);color:var(--text)}
+html[data-tod] #app:not(.dobbymode) #rail{background:var(--dk);color:#e9ebf2}
+html[data-tod] #app:not(.dobbymode) #rail a{color:#e9ebf2}
+html[data-tod] #app:not(.dobbymode) #rail a.on,html[data-tod] #app:not(.dobbymode) #rail .navlinks a.on{background:#d4a53c;color:#12141c}
+html[data-tod] .navbtn{background:var(--dk2);color:#e9ebf2;border:1px solid #d4a53c55}
+html[data-tod] .navbtn .nm{color:#d4a53c;opacity:1}
+html[data-tod] #app:not(.dobbymode) #rail .navlinks a{background:var(--dk2)}
+.navhd{grid-column:1/-1;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#d4a53c;padding:6px 4px 0;text-align:center}
+#app.dobbymode .navhd{text-align:left;padding:8px 6px 2px}
+/* Meals and Budget tabs: the planner page fills the screen under the menu bar */
+#app.tabmode #main{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.tabwrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+.tabframe{flex:1;width:100%;min-height:calc(100dvh - 70px);border:0;background:var(--bg);display:block}
+.tabload{position:absolute;left:0;right:0;top:40px;text-align:center;color:var(--muted);font-size:15px;pointer-events:none}
+.tabmiss{margin:14px}
+/* guided ask buttons in Dobby's bubble (ticket 1909 part 4) */
+#app.dobbymode .elc-guide{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+#app.dobbymode .elc-guide button,#app.dobbymode .elc-mine button{background:var(--gd);color:#1a1405;border:0;border-radius:999px;min-height:40px;padding:6px 14px;font-weight:600;font-size:14px}
+#app.dobbymode .elc-guide button.sec,#app.dobbymode .elc-mine button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+#app.dobbymode .elc-mine{display:inline-flex;gap:2px}
+#app.dobbymode .elc-mine button.sec{padding:6px 10px}

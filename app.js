@@ -53,18 +53,23 @@
 
   // ---------- menu ----------
   var MENU = [['today', '📅', 'Today'], ['body', '🧍', 'Body'], ['quick', '⚡', 'Quick select'], ['workouts', '🏋️', 'Workouts A–Z'], ['stretches', '🧘', 'Stretches A–Z'], ['plan', '🗓️', 'My plan'], ['progress', '📈', 'Tracking'], ['food', '🍽️', 'Food'], ['settings', '⚙️', 'Settings']];
+  // One Dobby app (ticket 1909 part 4): Meals and Budget are built-in tabs next to the Health pages, all from the three-line menu.
+  var TABS = [['dobby', '🧝', 'Dobby'], ['meals', '🥘', 'Meals'], ['budget', '💰', 'Budget']];
+  function link(m, active) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }
+  function menuHtml(active, withDobby) {
+    return '<div class="navlinks">' + TABS.filter(function (t) { return withDobby || t[0] !== 'dobby'; }).map(function (t) { return link(t, active); }).join('') +
+      '<div class="navhd">Health</div>' + MENU.map(function (m) { return link(m, active); }).join('') + '</div>';
+  }
   function renderRail(active) {
     if (active === 'dobby') {
-      // Dobby chat is the first screen: only a small three-line button, which opens every health page.
-      $('#rail').innerHTML = '<button type="button" class="dmenubtn" id="navBtn" aria-expanded="false" aria-label="Health pages"><span></span><span></span><span></span></button><div class="navlinks">' +
-        MENU.map(function (m) { return '<a href="#/' + m[0] + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('') + '</div>';
+      // Dobby chat is the first screen: only a small three-line button, which opens Meals, Budget and every health page.
+      $('#rail').innerHTML = '<button type="button" class="dmenubtn" id="navBtn" aria-expanded="false" aria-label="Menu"><span></span><span></span><span></span></button>' + menuHtml(active, false);
       $('#navBtn').onclick = function (e) { e.stopPropagation(); var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
       return;
     }
-    var cur = MENU.filter(function (m) { return m[0] === active; })[0] || MENU[0];
-    // Phone: one "Pages" button on top opens the pages as a 3-across grid. Computer: the left rail as before.
-    $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Pages</span></button><div class="navlinks">' +
-      MENU.map(function (m) { return '<a href="#/' + m[0] + '" class="' + (m[0] === active ? 'on' : '') + '"><span class="i" aria-hidden="true">' + m[1] + '</span>' + m[2] + '</a>'; }).join('') + '</div>';
+    var cur = TABS.concat(MENU).filter(function (m) { return m[0] === active; })[0] || MENU[0];
+    // Phone: one "Menu" button on top opens the tabs and pages as a 3-across grid. Computer: the left rail as before.
+    $('#rail').innerHTML = '<button type="button" class="navbtn" id="navBtn" aria-expanded="false"><span class="i" aria-hidden="true">' + cur[1] + '</span><span class="nt">' + cur[2] + '</span><span class="nm">☰ Menu</span></button>' + menuHtml(active, true);
     $('#navBtn').onclick = function () { var o = $('#app').classList.toggle('navopen'); this.setAttribute('aria-expanded', o); };
   }
   function setWidth() { var w = +st().settings.listWidth || 20; document.documentElement.style.setProperty('--list', w + 'vw'); }
@@ -996,6 +1001,30 @@
   };
 
   // ---------- Dobby: chat with the helper on the family PC (dobby.js does the work) ----------
+  // Meals and Budget tabs: the same meal planner and budget page (same Budget sheet data, nothing built twice), opened inside the app
+  // in Dobby's colors. The web address is the meal planner link already saved on this phone (Food page setup), never in this public code.
+  function plannerUrl() { return st().settings.fitUrl || ''; }
+  function tabPage(which) {
+    setList(null);
+    var u = plannerUrl(), name = which === 'meals' ? 'Meals' : 'Budget';
+    if (!u || !window.FitLink || !FitLink.okUrl(u)) {
+      $('#main').innerHTML = '<div class="tabwrap"><div class="card tabmiss"><h2>' + name + '</h2><p>Dobby needs the meal planner link on this phone first. Open the setup link Drew sent once, or paste it here.</p>' +
+        '<label class="field">Meal planner web address<input id="tabU" placeholder="https://script.google.com/macros/s/…/exec"></label><button type="button" id="tabSave">Save</button></div></div>';
+      $('#tabSave').onclick = function () { var v = $('#tabU').value.trim(); if (!window.FitLink || !FitLink.okUrl(v)) { toast('That is not a meal planner link.'); return; } st().settings.fitUrl = v; S.save(); route(); };
+      return;
+    }
+    var src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'embed=1&tab=' + which + '&tod=' + tod();
+    $('#main').innerHTML = '<div class="tabwrap"><div class="tabload" id="tabLoad">Dobby is opening ' + name + '…</div><iframe class="tabframe" id="tabF" title="' + name + '" src="' + esc(src) + '"></iframe></div>';
+    $('#tabF').onload = function () { var l = $('#tabLoad'); if (l) l.remove(); };
+    if (!navigator.onLine) $('#tabLoad').textContent = name + ' needs signal. Dobby will open it when the phone is back online.';
+  }
+  V.meals = function () { tabPage('meals'); };
+  V.budget = function () { tabPage('budget'); };
+  // Dobby's colors follow the phone's clock: morning 5-11, noon 11-17, night 17-23, midnight 23-5.
+  function tod() { var h = new Date().getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'noon' : h >= 17 && h < 23 ? 'night' : 'midnight'; }
+  function setTod() { var t = tod(); if (document.documentElement.dataset.tod !== t) document.documentElement.dataset.tod = t; }
+  setTod(); setInterval(setTod, 300000);
+  window.DobbyTod = tod;
   V.dobby = function () { setList(null); if (window.DobbyPage) DobbyPage.render($('#main'), toast); else $('#main').innerHTML = '<p class="muted">Dobby did not load. Check your signal.</p>'; };
   // install link from Drew: #/key/<key> links this phone to Dobby, then opens the Dobby page
   V.key = function (k) { if (window.DobbyLink && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyLink.setKey(k); DobbyLink.start(); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
@@ -1011,6 +1040,8 @@
     var railKey = { group: 'body', area: 'quick', log: 'today', 'do': 'today', link: 'food', key: 'dobby' }[v] || v;
     if (!V[v]) { v = 'dobby'; railKey = 'dobby'; parts = ['dobby']; }
     $('#app').classList.toggle('dobbymode', railKey === 'dobby');
+    $('#app').classList.toggle('tabmode', v === 'meals' || v === 'budget');
+    setTod();
     $('#app').classList.remove('navopen');
     renderRail(railKey);
     V[v](parts[1], parts[2]);
