@@ -178,7 +178,7 @@
     else if (ex.fig) pics = '<div id="figpanels"></div>';
     var steps = (ex.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
     var tips = (ex.tips || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('');
-    var logBtn = ex.kind === 'stretch' ? '' : '<a class="btn sec" href="#/log/' + ex.id + '">' + (r.mode === 'test' ? 'Do the strength test' : 'Log it now') + '</a>';
+    var logBtn = ex.kind === 'stretch' ? '' : '<a class="btn sec" href="#/log/' + ex.id + '">' + 'Log it now' + '</a>';
     return '<h1>' + esc(ex.name) + '</h1><div class="muted small">' + esc(equipLine(ex)) + (ex.sides ? ' · each side' : '') + '</div>' +
       '<div class="chips">' + chips + '</div>' +
       (ex.primer ? '<p>' + esc(ex.primer) + '</p>' : '') +
@@ -389,6 +389,8 @@
     var unitW = ex.load === 'weight', unitR = ex.load === 'time' ? 'Seconds' : 'Reps';
     var uni = isUni(ex), order = uni ? weakFirst(ex) : [''];
     var dsets = (draft && draft[ex.id] && draft[ex.id].sets) || [];
+    // Sets she added or deleted on this page stay as she left them (draft wins over the plan count).
+    if (!test && dsets.length) n = uni ? new Set(dsets.map(function (x) { return +x.s; })).size : dsets.length;
     var rows = '';
     for (var s = 0; s < n; s++) {
       order.forEach(function (side, si) {
@@ -398,10 +400,10 @@
         if (unitW) wcell = '<td><input inputmode="decimal" class="w" value="' + esc(wv) + '" aria-label="Weight"></td>';
         else if (ex.load === 'band') wcell = '<td><select class="w" aria-label="Band">' + (st().eq.bands.length ? st().eq.bands : ['Light', 'Medium', 'Heavy']).map(function (b, bi) { return '<option value="' + bi + '"' + (+wv === bi ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></td>';
         var cls = (dv.d ? 'done-set' : '') + (uni && si ? ' pair2' : '');
-        rows += '<tr data-s="' + s + '"' + (uni ? ' data-side="' + side + '"' : '') + ' class="' + cls + '"><td>' + (si ? '' : (test ? 'Test' : s + 1)) + '</td>' + (uni ? '<td class="sd">' + (side === 'L' ? 'Left' : 'Right') + '</td>' : '') + wcell + '<td><input inputmode="numeric" class="r" value="' + esc(dv.r != null ? dv.r : '') + '" placeholder="' + esc(r.target != null ? r.target : (test ? 'max' : '')) + '" aria-label="' + (uni ? (side === 'L' ? 'Left ' : 'Right ') : '') + unitR + '"></td><td><input type="checkbox" class="d"' + (dv.d ? ' checked' : '') + ' aria-label="Set done"></td></tr>';
+        rows += '<tr data-s="' + s + '"' + (uni ? ' data-side="' + side + '"' : '') + ' class="' + cls + '"><td>' + (si ? '' : (test ? 'Test' : s + 1)) + '</td>' + (uni ? '<td class="sd">' + (side === 'L' ? 'Left' : 'Right') + '</td>' : '') + wcell + '<td><input inputmode="numeric" class="r" value="' + esc(dv.r != null ? dv.r : '') + '" placeholder="' + esc(r.target != null ? r.target : (test ? 'max' : '')) + '" aria-label="' + (uni ? (side === 'L' ? 'Left ' : 'Right ') : '') + unitR + '"></td><td><input type="checkbox" class="d"' + (dv.d ? ' checked' : '') + ' aria-label="Set done"></td>' + (test ? '' : '<td>' + (si ? '' : '<button type="button" class="delset" aria-label="Delete set" title="Delete this set">✕</button>') + '</td>') + '</tr>';
       });
     }
-    var head = '<tr><th>Set</th>' + (uni ? '<th>Side</th>' : '') + (unitW ? '<th>' + units() + (ex.equip === 'dumbbell' ? ' each' : '') + '</th>' : ex.load === 'band' ? '<th>Band</th>' : '') + '<th>' + unitR + '</th><th>✓</th></tr>';
+    var head = '<tr><th>Set</th>' + (uni ? '<th>Side</th>' : '') + (unitW ? '<th>' + units() + (ex.equip === 'dumbbell' ? ' each' : '') + '</th>' : ex.load === 'band' ? '<th>Band</th>' : '') + '<th>' + unitR + '</th><th>✓</th>' + (test ? '' : '<th></th>') + '</tr>';
     var ll = lastLine(ex, r);
     return '<div class="card" data-ex="' + ex.id + '" data-test="' + (test ? 1 : 0) + '"' + (uni ? ' data-uni="1"' : '') + ' data-rest="' + (ex.compound ? 120 : 75) + '">' + hdr +
       '<div class="presc">Today: ' + esc(presc(ex, r)) + badges(r) + '</div>' + (ll ? '<div class="muted small">' + esc(ll) + '</div>' : '') +
@@ -497,10 +499,29 @@
       if (e.target.classList.contains('addset')) {
         var t = e.target.previousElementSibling, take = e.target.closest('.card').getAttribute('data-uni') === '1' ? 2 : 1;
         var src = Array.prototype.slice.call(t.rows, t.rows.length - take), ns = (t.rows.length - 1) / take;
-        src.forEach(function (row, qi) { var cl = row.cloneNode(true); cl.classList.remove('done-set'); $('.d', cl).checked = false; $('.r', cl).value = ''; cl.setAttribute('data-s', ns); cl.cells[0].textContent = qi ? '' : ns + 1; t.tBodies[0].appendChild(cl); });
+        src.forEach(function (row, qi) { var cl = row.cloneNode(true); cl.classList.remove('done-set'); $('.d', cl).checked = false; $('.r', cl).value = ''; var w0 = $('.w', row), w1 = $('.w', cl); if (w0 && w1) w1.value = w0.value; cl.setAttribute('data-s', ns); cl.cells[0].textContent = qi ? '' : ns + 1; t.tBodies[0].appendChild(cl); });
+        var nr = t.rows[t.rows.length - take], nw = nr && $('.w', nr), fr = nr && (nw && nw.tagName === 'INPUT' && !nw.value ? nw : $('.r', nr)); if (fr) fr.focus();
+        persist();
+      }
+      if (e.target.classList.contains('delset')) {
+        var tb = e.target.closest('table'), s0 = e.target.closest('tr').getAttribute('data-s');
+        var mine = $$('tr[data-s="' + s0 + '"]', tb), nsets = new Set($$('tr[data-s]', tb).map(function (x) { return x.getAttribute('data-s'); })).size;
+        if (nsets <= 1) { mine.forEach(function (x) { $('.r', x).value = ''; $('.d', x).checked = false; x.classList.remove('done-set'); }); toast('Set cleared. Type new numbers, or leave it empty to skip this move.'); }
+        else {
+          mine.forEach(function (x) { x.remove(); });
+          var k = -1, last = null; $$('tr[data-s]', tb).forEach(function (x) { var sv = x.getAttribute('data-s'); if (sv !== last) { k++; last = sv; x.cells[0].textContent = k + 1; } x.setAttribute('data-s', k); });
+          toast('Set deleted.');
+        }
         persist();
       }
     };
+    // Weight typed on a set carries down to the later sets that are still empty.
+    main.addEventListener('change', function (e) {
+      var w = e.target; if (!w.classList || !w.classList.contains('w') || w.tagName !== 'INPUT' || !(parseFloat(w.value) > 0)) return;
+      var rowsW = $$('tr[data-s]', w.closest('table')), i = rowsW.indexOf(w.closest('tr'));
+      rowsW.slice(i + 1).forEach(function (x) { var wx = $('.w', x); if (wx && !String(wx.value).trim()) wx.value = w.value; });
+      persist();
+    });
     $('#clrW').onclick = function () { if (confirm('Clear what you typed on this page?')) { localStorage.removeItem(draftKey(key)); route(); } };
     $('#saveW').onclick = function () {
       var v = collect(main), bad = '', oneSide = null, savedIds = [], pending = [], late = opts.lateFor || undefined, off = $('#offDay').checked || undefined;
@@ -544,7 +565,7 @@
       $('#main').appendChild(ub);
     };
   }
-  V.log = function (id, test) { var ex = BY[id]; if (!ex) return go('workouts'); setList(null); sessionPage(ex.name, [id], 'ex-' + id, { test: test === 'test', when: 'next time (' + niceDate(nextFor(id)) + ')', nextIso: nextFor(id) }); };
+  V.log = function (id, test) { var ex = BY[id]; if (!ex) return go('workouts'); setList(null); sessionPage(ex.name, [id], 'ex-' + id, { test: false, when: 'next time (' + niceDate(nextFor(id)) + ')', nextIso: nextFor(id) }); };
   V['do'] = function (wid, forIso) {
     var w = st().plan.workouts.filter(function (x) { return x.id === wid; })[0]; if (!w) return go('today');
     var d = w.days[0], td = today();
@@ -614,7 +635,7 @@
     var p = st().profile;
     $('#main').innerHTML = '<h1>Welcome</h1><p>This app keeps track of your workouts and works out how much weight to use next time, so you don\'t have to. Everything stays on this phone unless you turn on the Google Sheet copy in Settings.</p>' +
       '<p class="safety">Stop if it hurts, and check your form. If you have a health condition or an injury, check with your doctor before starting.</p>' +
-      '<h2>A few quick questions (optional)</h2><p class="muted small">Used only to suggest a light weight for your first strength test of each exercise. Your own test results take over after that.</p>' +
+      '<h2>A few quick questions (optional)</h2><p class="muted small">Kept on this phone for your own notes. You pick your own weight for each exercise; the app goes by the sets you log.</p>' +
       '<div class="grid2"><label class="field">Body weight<input id="pw" inputmode="decimal" value="' + esc(p.weight) + '"></label><label class="field">Units<select id="pu"><option value="lb">lb</option><option value="kg"' + (units() === 'kg' ? ' selected' : '') + '>kg</option></select></label>' +
       '<label class="field">Height<input id="ph" placeholder="e.g. 5\'6&quot;" value="' + esc(p.height) + '"></label><label class="field">Age<input id="pa" inputmode="numeric" value="' + esc(p.age) + '"></label></div>' +
       '<label class="field">Lifting experience<select id="px"><option value="new">New to lifting</option><option value="some" selected>Some</option><option value="regular">Lift regularly</option></select></label>' +
@@ -704,7 +725,7 @@
     main.innerHTML = '<h1>' + esc(ex.name) + '</h1>' +
       '<div class="card"><div class="stat"><small>Next time</small><span class="big">' + (r.weight != null && ex.load !== 'reps' && ex.load !== 'time' ? esc(fmtW(r.weight, ex)) : '') + '</span>' + (r.target ? ' × ' + r.target + (ex.load === 'time' ? ' s' : ' reps') : '') + (r.sets && r.mode !== 'test' ? ', ' + r.sets + ' sets' : '') + '</div>' +
       (last ? '<div class="stat"><small>Last time (' + esc(niceDate(last.date)) + ')</small>' + esc(logText(ex, last)) + '</div>' : '') +
-      '<div class="' + tipClass(r) + '">' + esc(r.msg) + '</div><div class="row"><a class="btn" href="#/log/' + id + '">Log it now</a>' + (ex.load === 'weight' ? '<a class="btn sec" href="#/log/' + id + '/test">Retake strength test</a>' : '') + '</div></div>' +
+      '<div class="' + tipClass(r) + '">' + esc(r.msg) + '</div><div class="row"><a class="btn" href="#/log/' + id + '">Log it now</a>' + '</div></div>' +
       (ot ? '<div class="tip ' + (ot.ratio >= 0.97 ? 'up' : '') + '">' + (ot.ratio >= 1.03 ? 'You are ahead of the rough guide. Nice work.' : ot.ratio >= 0.97 ? 'You are right on the rough guide.' : 'You are a little behind the rough guide. That is normal; sleep, food and stress all play a part. Keep logging.') + '</div>' : '') +
       chartSVG(ex, logs) +
       '<h2>History</h2>' + logs.slice().reverse().map(function (l) { return '<div class="row small" style="border-bottom:1px solid #eef0f2;padding:6px 0;justify-content:space-between"><span><b>' + esc(niceDate(l.date)) + '</b>' + (l.test ? ' (test)' : '') + (l.off ? ' (felt off)' : '') + ' · ' + esc(logText(ex, l)) + '</span><button class="btn warn sm" data-del="' + l.id + '">Delete</button></div>'; }).join('');
