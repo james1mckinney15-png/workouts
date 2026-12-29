@@ -54,7 +54,7 @@
   function blank() {
     return {
       v: 1,
-      profile: { name: '', weight: '', height: '', age: '', experience: 'some' },
+      profile: { name: '', weight: '', height: '', age: '', experience: 'some', birth: '', sex: '' }, // birth 'YYYY-MM-DD', sex 'm'/'f' (see measure.js)
       settings: { units: 'lb', listWidth: 20, welcomed: false, syncUrl: '', syncKey: '', fitUrl: '', fitKey: '' },
       eq: { dumbbells: [], barbell: null, machine: null, cable: null, plates: [], bands: [] },
       plan: normPlan({}),                  // workouts: 7 day routines [{id:'d0'..'d6', name, label, days:[d], items:[{ex, sets}]}], saved: [{ex, sets}]
@@ -62,15 +62,34 @@
       added: [],                           // [{id, date, name, sets:[{w, r}]}] moves picked on the calendar, not yet saved with reps
       skips: [],                           // [{date:'YYYY-MM-DD', day:0..6}] days she chose to skip
       edits: [],                           // [{date, ex, kind:'add'|'skip'|'remove'}] one date's changes to the plan (see hlog.js)
-      weighins: [],                        // [{date:'YYYY-MM-DD', kg}] one a day (see food.js)
+      weighins: [],                        // [{date:'YYYY-MM-DD', kg, t:ms when taken}] one a day (see food.js, measure.js)
+      waist: [],                           // [{date:'YYYY-MM-DD', in: inches}] one a day (see measure.js)
       food: { goal: '', weeks: '', goalKg: '', activity: 'low', bf: '', adj: 0, adjOn: '', note: '' }, // calorie goal setup
       updated: 0
     };
   }
-  function cleanWeighins(a) { var by = {}; (Array.isArray(a) ? a : []).forEach(function (x) { if (x && /^\d{4}-\d\d-\d\d$/.test(x.date) && +x.kg > 20 && +x.kg < 300) by[x.date] = { date: x.date, kg: +x.kg }; }); return Object.keys(by).sort().map(function (k) { return by[k]; }); }
+  function cleanWeighins(a) { var by = {}; (Array.isArray(a) ? a : []).forEach(function (x) { if (x && /^\d{4}-\d\d-\d\d$/.test(x.date) && +x.kg > 20 && +x.kg < 300) by[x.date] = +x.t > 0 ? { date: x.date, kg: +x.kg, t: +x.t } : { date: x.date, kg: +x.kg }; }); return Object.keys(by).sort().map(function (k) { return by[k]; }); }
   function cleanAdded(a) { return Array.isArray(a) ? a.filter(function (x) { return x && typeof x.name === 'string' && /^\d{4}-\d\d-\d\d$/.test(x.date) && Array.isArray(x.sets); }) : []; }
   function cleanSkips(a) { return Array.isArray(a) ? a.filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.date) && x.day >= 0 && x.day <= 6; }) : []; }
   function cleanEdits(a) { return Array.isArray(a) ? a.filter(function (x) { return x && /^\d{4}-\d\d-\d\d$/.test(x.date) && typeof x.ex === 'string' && /^(add|skip|remove)$/.test(x.kind); }) : []; }
+  function cleanWaist(a) { var by = {}; (Array.isArray(a) ? a : []).forEach(function (x) { if (x && /^\d{4}-\d\d-\d\d$/.test(x.date) && +x['in'] >= 15 && +x['in'] <= 90) by[x.date] = { date: x.date, 'in': +x['in'] }; }); return Object.keys(by).sort().map(function (k) { return by[k]; }); }
+  // Full years from the birth date to a date; null when either is missing or makes no sense.
+  function ageOn(birth, iso) {
+    var re = /^(\d{4})-(\d\d)-(\d\d)$/, a = re.exec(birth || ''), b = re.exec(iso || '');
+    if (!a || !b) return null;
+    var d = new Date(+a[1], +a[2] - 1, +a[3]);
+    if (d.getFullYear() !== +a[1] || d.getMonth() !== +a[2] - 1 || d.getDate() !== +a[3]) return null;
+    var n = +b[1] - +a[1] - (b[2] + b[3] < a[2] + a[3] ? 1 : 0);
+    return n >= 0 && n <= 120 ? n : null;
+  }
+  // Drops a bad birth date or sex, and keeps profile.age (read by the older screens) in step with the birth date.
+  function cleanProfile(p) {
+    var t = new Date(), iso = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    if (p.sex !== 'm' && p.sex !== 'f') p.sex = '';
+    var n = ageOn(p.birth, iso);
+    if (n == null) p.birth = ''; else p.age = String(n);
+    return p;
+  }
   function load() {
     if (!KEY) return blank();
     try {
@@ -84,6 +103,8 @@
       b.skips = cleanSkips(s.skips);
       b.edits = cleanEdits(s.edits);
       b.weighins = cleanWeighins(s.weighins);
+      b.waist = cleanWaist(s.waist);
+      cleanProfile(b.profile);
       b.food = Object.assign(b.food, s.food && typeof s.food === 'object' ? s.food : {});
       b.updated = s.updated || 0;
       return b;
@@ -115,6 +136,8 @@
     b.skips = cleanSkips(o.skips);
     b.edits = cleanEdits(o.edits);
     b.weighins = cleanWeighins(o.weighins);
+    b.waist = cleanWaist(o.waist);
+    cleanProfile(b.profile);
     b.food = Object.assign(b.food, o.food && typeof o.food === 'object' ? o.food : {});
     state = b; save(); return true;
   }
@@ -135,7 +158,7 @@
     always: function () { return box('localStorage', 'wk-who-always'); },
     draftPrefix: function () { return who ? PEOPLE[who].draft : 'wk-draft-none-'; },
     DAYS_FULL: FULL, normPlan: normPlan,
-    save: save, uid: uid, replace: replace, validate: validate, blank: blank,
+    save: save, uid: uid, ageOn: ageOn, replace: replace, validate: validate, blank: blank,
     onChange: function (f) { listeners.push(f); },
     reset: function () { state = blank(); save(); }
   };

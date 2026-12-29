@@ -22,9 +22,10 @@
     (st.edits || []).forEach(function (x) { var o = day(x.date); (o.edits || (o.edits = [])).push(x); });
     Object.keys(days).forEach(function (d) { out['day/' + d] = days[d]; });
     var p = st.profile, f = st.food;
-    if (p.weight || p.height || p.age || f.goal) out.profile = { profile: p, units: st.settings.units, goal: f.goal, activity: f.activity, weeks: f.weeks, goalKg: f.goalKg, bf: f.bf };
+    if (p.weight || p.height || p.age || p.birth || p.sex || f.goal) out.profile = { profile: p, units: st.settings.units, goal: f.goal, activity: f.activity, weeks: f.weeks, goalKg: f.goalKg, bf: f.bf };
     if (st.plan.workouts.some(function (w) { return w.items.length; }) || st.plan.saved.length) out.plan = st.plan;
     if (st.weighins.length) out.weighins = st.weighins;
+    if ((st.waist || []).length) out.waist = st.waist;
     return out;
   }
   // What differs from what the sheet already has. A piece that was sent and is now gone is sent as empty.
@@ -77,6 +78,7 @@
     return post({ action: 'load' }).then(function (j) {
       write('hs-records-' + who(), j.records || []);
       if (merge(j.data) && window.App && App.route) App.route();
+      if (window.Measure) Measure.arrived();
       return j;
     }).catch(function () { return null; });
   }

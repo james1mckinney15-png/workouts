@@ -1010,7 +1010,7 @@
       var kg = FD.toKg($('#wiW').value, u), d = $('#wiD').value || td;
       if (!kg || kg < 25 || kg > 250) { toast('Type your weight in ' + u + '.'); return; }
       if (d > td) d = td;
-      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }).concat([{ date: d, kg: Math.round(kg * 100) / 100 }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      s.weighins = s.weighins.filter(function (x) { return x.date !== d; }).concat([{ date: d, kg: Math.round(kg * 100) / 100, t: Date.now() }]).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       S.save(); foodWeekly(); if (window.Sync) Sync.push(); sendPlanner(); toast('Weigh-in saved.'); V.food();
     };
     main.onclick = function (e) {
@@ -1192,9 +1192,9 @@
   // install link: #/key/<key> links this phone to Dobby, then opens the Dobby page
   V.key = function (k) { if (window.DobbyPage && /^[A-Za-z0-9_-]{40,}$/.test(k || '')) { DobbyPage.link(k); toast('Linked to Dobby.'); } location.replace('#/dobby'); };
 
-  // ---------- Health: Workout log (hlog.js) and Measurements (the weigh-in page for now) ----------
+  // ---------- Health: Workout log (hlog.js) and Measurements (measure.js) ----------
   V.hlog = function (a, b, c) { setList(null); HLog.render(a, b, c, { BY: BY, ALL: ALL, onLeave: onLeave, mountExercise: mountExercise, picsHTML: picsHTML }); };
-  V.measure = function () { V.food(); };
+  V.measure = function () { setList(null); Measure.render(); };
 
   // ---------- router ----------
   function go(h) { location.hash = '#/' + h; }
