@@ -677,7 +677,7 @@
     var main = $('#main');
     calMonth = iso.slice(0, 7);
     var seen = {}, moves = [];
-    xNames().sort().concat(ALL.slice().sort(byName).map(function (e) { return e.name; })).forEach(function (n) { var k = xId(n); if (k && !seen[k]) { seen[k] = 1; moves.push(n); } });
+    xNames().sort().concat(ALL.filter(function (e) { return e.kind !== 'cardio'; }).sort(byName).map(function (e) { return e.name; })).forEach(function (n) { var k = xId(n); if (k && !seen[k]) { seen[k] = 1; moves.push(n); } });
     moves.sort(function (a, b) { return a.localeCompare(b); });
     main.innerHTML = '<h1>' + esc(niceDate(iso)) + '</h1><div class="row"><a class="btn sec" href="#/add">‹ Calendar</a></div><div id="dents"></div>' +
       '<label class="field">Find<input id="pfind" type="search" maxlength="40" autocomplete="off"></label><button type="button" class="btn sm" id="pown" hidden></button>' +
