@@ -5,7 +5,7 @@
   var S = window.Store, E = window.Engine;
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'];
   var BANDS = ['Light', 'Medium', 'Heavy'];
-  var api = null, calMonth = '', pickY = 0, pickM = 0, openKey = '', openDay = '', nRows = {}, depth = 0, swipeFn = null, toastH = null;
+  var H = window.HMath, api = null, calMonth = '', pickY = 0, pickM = 0, openKey = '', openDay = '', nRows = {}, depth = 0, swipeFn = null, toastH = null;
 
   function $(s, el) { return (el || document).querySelector(s); }
   function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -111,10 +111,16 @@
     var m = e.metrics, got = rowsFor(iso, e), rows = got.rows, first = rows[0] || {};
     if (m.indexOf('time') >= 0) return '<div class="hl-set">' + box('Minutes', 't', first.t) + box('Level', 'lv', first.lv) + '</div>';
     if (m.indexOf('hold') >= 0) {
-      return '<div class="hl-set">' + box('Seconds', 'r', first.r, 'numeric') + (m.indexOf('reach') >= 0 ? '<label>Reach<select class="reach"><option value=""></option>' +
-        window.Library.reaches.map(function (x) { return '<option' + (first.reach === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') + '</div>';
+      // a second row once a second round is suggested
+      var next = sug(iso, e), rounds = Math.max(rows.length, next && next.rounds || 1), holds = '';
+      for (var h = 0; h < rounds; h++) {
+        var one = rows[h] || {};
+        holds += '<div class="hl-set">' + box('Seconds', 'r', one.r, 'numeric') + (!h && m.indexOf('reach') >= 0 ? '<label>Reach<select class="reach"><option value=""></option>' +
+          window.Library.reaches.map(function (x) { return '<option' + (one.reach === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></label>' : '') + '</div>';
+      }
+      return holds;
     }
-    var k = iso + '|' + e.key, n = nRows[k] || Math.max(rows.length, got.n) || (e.plan && +e.plan.sets) || 3;
+    var k = iso + '|' + e.key, n = nRows[k] || Math.max(rows.length, got.n) || (sug(iso, e) || {}).sets || (e.plan && +e.plan.sets) || 3;
     nRows[k] = n;
     var bands = st().eq.bands && st().eq.bands.length ? st().eq.bands : BANDS, out = '';
     for (var i = 0; i < n; i++) {
@@ -125,6 +131,26 @@
         box('Reps', 'r', s.r, 'numeric') + '</div>';
     }
     return '<div class="hl-step"><span>Sets</span><button type="button" data-step="-1" aria-label="Fewer sets">−</button><b>' + n + '</b><button type="button" data-step="1" aria-label="More sets">＋</button></div>' + out;
+  }
+  // the suggestion for a move on a date, once there are two weeks of logs
+  function sug(iso, e) { return H.ready(st().logs, today()) ? H.suggest(st().logs, e.key, e.metrics, iso) : null; }
+  // under the boxes: the next workout, the best-weight trend and, after a finished workout, how hard it was
+  function moreHtml(iso, e) {
+    var units = st().settings.units || 'lb', bands = st().eq.bands && st().eq.bands.length ? st().eq.bands : BANDS;
+    var next = H.line(sug(iso, e), H.kindOf(e.metrics), units, bands), ls = logsOn(iso, e.key), out = '';
+    if (next) out += '<p class="hl-next">' + esc(next) + '</p>';
+    var best = e.metrics.indexOf('weight') >= 0 ? H.bests(st().logs, e.key, iso) : [];
+    if (best.length > 1) out += '<p class="hl-trend">Best: ' + esc(best.join(' → ') + ' ' + units) + '</p>';
+    if (ls.length && H.finished(st().logs, e.key, e.metrics, iso, [].concat.apply([], ls.map(function (l) { return l.sets || []; })))) {
+      out += '<label class="hl-diff">How hard was it?<select class="diff"><option value=""></option>' + H.DIFFS.map(function (d) { return '<option' + (ls[0].diff === d ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></label>';
+    }
+    return out;
+  }
+  function kcalText(iso) {
+    var b = H.dayBurned(iso), t = iso === today() ? H.dayTarget(iso) : null, out = [];
+    if (b != null) out.push('Burned ' + b.toLocaleString() + ' cal');
+    if (t) out.push('Today ' + t.target.toLocaleString() + ' cal');
+    return out.join(' · ');
   }
   function num(el) { var v = el ? parseFloat(String(el.value).replace(',', '.')) : 0; return v > 0 ? v : 0; }
   function upsert(iso, e, body) {
@@ -206,7 +232,7 @@
       '<button type="button" class="hl-name" aria-expanded="' + open + '"><span>' + esc(e.name) + '</span><em>' + (e.skipped ? 'Skipped' : '') + '</em><i class="hl-ok">✓</i><i class="hl-arrow">▾</i></button>' +
       '<button type="button" class="hl-x" aria-label="Remove ' + esc(e.name) + '"><span>✕</span></button></div>' +
       '<div class="hl-menu" hidden><button type="button" data-act="skip">' + (e.skipped ? 'Unskip' : 'Skip for today') + '</button><button type="button" data-act="today">Remove today</button><button type="button" data-act="all">Remove entirely</button></div>' +
-      (open ? '<div class="hl-body">' + bodyHtml(iso, e) + '</div>' : '') + '</div>';
+      (open ? '<div class="hl-body">' + bodyHtml(iso, e) + '<div class="hl-more">' + moreHtml(iso, e) + '</div></div>' : '') + '</div>';
   }
   function day(iso) {
     var main = $('#main');
@@ -216,6 +242,7 @@
     function find(el) { var k = el.closest('.hl-bar').getAttribute('data-k'); return es.filter(function (x) { return x.key === k; })[0]; }
     function redraw() { var t = main.scrollTop; day(iso); main.scrollTop = t; }
     main.innerHTML = '<div class="hl"><div class="hl-title"><a class="hl-btn" href="#/hlog" aria-label="Calendar">‹</a><h1>' + esc(new Date(E.toDay(iso)).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })) + '</h1></div>' +
+      '<p class="hl-kcal">' + esc(kcalText(iso)) + '</p>' +
       es.map(function (e) { return barHtml(iso, e); }).join('') + addButton(iso) + '</div>';
     main.onclick = function (ev) {
       var t = ev.target, menuBtn = t.closest('.hl-x');
@@ -244,7 +271,14 @@
     main.oninput = main.onchange = function (ev) {
       var body = ev.target.closest('.hl-body'); if (!body) return;
       var e = find(body), bar = body.closest('.hl-bar');
-      upsert(iso, e, body);
+      if (ev.target.classList.contains('diff')) {
+        logsOn(iso, e.key).forEach(function (l) { if (ev.target.value) l.diff = ev.target.value; else delete l.diff; l.t = Date.now(); });
+        save();
+      } else {
+        upsert(iso, e, body);
+        $('.hl-more', body).innerHTML = moreHtml(iso, e);
+      }
+      $('.hl-kcal', main).textContent = kcalText(iso);
       bar.classList.toggle('done', !e.skipped && tracked(iso, e.key));
     };
     swipeFn = function (n) { location.replace('#/hlog/day/' + shift(iso, n * 7)); };

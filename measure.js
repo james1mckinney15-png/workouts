@@ -204,5 +204,5 @@
   function arrived() { take(); parts(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) parts(); });
 
-  window.Measure = { render: render, arrived: arrived, latestKg: latestKg, latestBodyFat: latestBodyFat, ageOn: ageOn };
+  window.Measure = { render: render, arrived: arrived, latestKg: latestKg, latestBodyFat: latestBodyFat, heightCm: heightCm, ageOn: ageOn };
 })();

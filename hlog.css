@@ -69,3 +69,10 @@ button:active:not(:disabled),.btn:active:not(:disabled),#rail a:active,#app .hl 
 /* undo toast */
 #toast:has(.hl-undo){display:flex;align-items:center;gap:14px;white-space:nowrap}
 .hl-undo{min-height:44px;min-width:64px;border:0;border-radius:10px;background:#d4a53c;color:#12141c;font-weight:700}
+/* math engine lines */
+.hl-kcal{margin:-4px 0 8px;font-size:14px;color:var(--muted)}
+.hl-kcal:empty{display:none}
+.hl-next{margin:10px 0 0;font-weight:700}
+.hl-trend{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.hl-diff{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
+.hl-diff select{display:block;width:100%;min-height:44px;margin-top:2px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#1d2329;font-size:18px}
