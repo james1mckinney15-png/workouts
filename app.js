@@ -60,8 +60,8 @@
   var EMB = !!window.EMB; // ?owner=drew: only the Workout pages, no chat, no Meals or Budget
   // The planner page's own sections (its TABS / PTABS keys), shown inside the app; def = the one a bare #/meals or #/budget opens.
   var SECS = {
-    meals: { name: 'Meals', def: 'check', list: [['check', '🍽️', 'Dinner check'], ['meals', '🥘', 'Week\'s meals'], ['list', '🛒', 'Shopping list'], ['food', '📒', 'Food log']] },
-    budget: { name: 'Budget', def: 'home', list: [['misty', '❓', 'Misty\'s question'], ['home', '🏠', 'Home'], ['accounts', '🏦', 'Accounts'], ['spending', '💸', 'Spending'], ['cats', '🗂️', 'Budget amounts'], ['charges', '🧾', 'Charges'], ['save', '🐷', 'Bill savings'], ['rules', '📏', 'Rules'], ['new', '🏷️', 'Uncategorized'], ['alerts', '🔔', 'Alerts'], ['recalc', '🔄', 'Recalc'], ['info', 'ℹ️', 'Information']] }
+    meals: { name: 'Meals', def: 'meals', list: [['meals', '🥘', 'Meal plan'], ['list', '🛒', 'Shopping list'], ['food', '📒', 'Food log']] },
+    budget: { name: 'Budget', def: 'home', list: [['home', '🏠', 'Home'], ['accounts', '🏦', 'Accounts'], ['spending', '💸', 'Spending'], ['charges', '🧾', 'Charges'], ['save', '🐷', 'Bill savings'], ['new', '🏷️', 'Uncategorized'], ['alerts', '🔔', 'Alerts'], ['info', 'ℹ️', 'Information']] }
   };
   function secOf(which, k) { return SECS[which] ? SECS[which].list.filter(function (s) { return s[0] === k; })[0] : null; }
   var HEALTH = PAGES.concat(MENU).map(function (m) { return m[0]; }).concat(['group', 'area', 'log', 'do']); // every route that belongs to Health
@@ -1006,9 +1006,8 @@
         : '<label class="field">Are you breastfeeding?<select id="fgBf"><option value="">Choose one</option>' + opt(FD.BF, f.bf) + '</select></label>') +
       '<p class="muted small">Uses the height and age in Settings (now: ' + (FD.parseHeight(p.height) ? esc(p.height) : 'no height') + ', ' + (p.age ? esc(p.age) + ' years' : 'no age') + '). Set up for a ' + (MALE ? 'man' : 'woman') + ', 19 or older.</p>' +
       '<button class="btn" id="fgSave">Save goal</button></div>';
-    // planner link (Misty only: the planner sizes her share of dinner from these numbers)
-    if (MALE) html += '<h2>Meal planner</h2><div class="card"><p class="muted small">Your daily calories and protein go to the meal planner each time this opens, so your dinner portions follow them. Only the numbers go, never your weight.</p><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';
-    else html += '<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
+    // planner link (Misty only: the planner sizes her share of dinner from these numbers; Drew's app says nothing about it)
+    if (!MALE) html +='<h2>Meal planner link</h2><div class="card"><p class="muted small">Sends only your calorie target, usual calories and protein goal to the family meal planner after each weigh-in, never your weight. Drew can send you a setup link that fills in the address.</p>' +
       '<label class="field">Planner link<input id="flU" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.settings.fitUrl) + '"></label>' +
       '<label class="field">Password (only if the planner has one)<input id="flK" type="password" value="' + esc(s.settings.fitKey) + '"></label>' +
       '<div class="row"><button class="btn sec" id="flSave">Save and test</button><button class="btn sec" id="flSend">Send now</button></div><p class="small" id="fitStat">' + esc(f.linkStatus || '') + '</p></div>';

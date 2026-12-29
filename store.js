@@ -2,10 +2,10 @@
 (function () {
   'use strict';
   // Misty's Health is Misty's own app. She keeps the original storage key, so everything she entered is still hers.
-  // (An old second profile's data under 'workout-app-v1-drew' is left untouched on the phone; the app no longer opens it.)
+  // (An old second profile's data under 'workout-app-v1-drew' is left untouched on the phone; Drew's record reads it once, see importOld.)
   var PEOPLE = {
     misty: { name: 'Misty', key: 'workout-app-v1', draft: 'wk-draft-' },
-    // Drew's own workout pages (opened inside his Dobby as ?owner=drew). A new, empty key: nothing of the old profiles is read.
+    // Drew's own record: his Dobby app, and ?owner=drew. His old profile's history is brought in once.
     drew: { name: 'Drew', key: 'wk-drew-v1', draft: 'wk-drew-draft-' }
   };
   function box(store, k, v) {
@@ -111,6 +111,24 @@
     } catch (e) { return blank(); }
   }
   var state = load();
+  // Drew's workout history from the old shared app comes over once, on its own dates. The old key is only read.
+  // The mark keeps an entry he deletes later from coming back.
+  function importOld() {
+    var DONE = 'wk-drew-imported', o;
+    if (box('localStorage', DONE)) return;
+    try { o = JSON.parse(localStorage.getItem('workout-app-v1-drew') || 'null'); } catch (e) { return; }
+    if (!o || typeof o !== 'object') return;
+    function add(list, more, id) {
+      var have = {}; list.forEach(function (x) { have[id(x)] = 1; });
+      more.forEach(function (x) { if (!have[id(x)]) { have[id(x)] = 1; list.push(x); } });
+    }
+    if (!state.updated && o.settings && o.settings.units) state.settings.units = o.settings.units; // nothing entered here yet: keep the old numbers' unit
+    add(state.logs, (Array.isArray(o.logs) ? o.logs : []).filter(function (l) { return l && typeof l.ex === 'string' && /^\d{4}-\d\d-\d\d$/.test(l.date) && Array.isArray(l.sets); }), function (l) { return l.id || l.ex + '|' + l.date + '|' + l.t; });
+    add(state.added, cleanAdded(o.added), function (x) { return x.id || x.name + '|' + x.date; });
+    add(state.skips, cleanSkips(o.skips), function (x) { return x.date + '|' + x.day; });
+    try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(DONE, '1'); } catch (e) {} // no room: tried again next open
+  }
+  if (who === 'drew') importOld();
   var listeners = [];
   function save() {
     if (!KEY) return; // nobody picked yet: never write anything
