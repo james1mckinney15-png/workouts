@@ -957,7 +957,14 @@
     var changed = w.adj !== (+f.adj || 0);
     f.adj = w.adj; f.adjOn = w.adjOn; f.note = w.note; S.save(); return changed;
   }
-  if (window.FitLink) FitLink.setCompute(function () { var pl = foodPlan(); return pl && pl.ok ? FD.forPlanner(pl, today()) : null; });
+  // Today's target from the Health tab's math (dinner and lunch with it) once her measurements are in; the old Food plan number until then.
+  // Drew sends nothing without measurements, so the planner keeps his plate at 2x Misty's.
+  if (window.FitLink) FitLink.setCompute(function () {
+    var pl = foodPlan(); if (!pl || !pl.ok) return null;
+    var h = window.HMath && HMath.dayTarget(today()), old = FD.forPlanner(pl, today());
+    if (!h) return MALE ? null : old;
+    return { v: 1, t: h.target, m: h.total, p: old.p, d: old.d, dn: h.dinner, ln: h.lunch };
+  });
   function sendPlanner() { if (window.FitLink) FitLink.send(false); }
   var SHARED_PART = 4400 / 14; // calories in one of the planner's 7 parts of half a dinner (batches run 4,000 to 4,800)
   V.food = function () {
