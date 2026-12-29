@@ -1,4 +1,4 @@
-﻿/* library.js: the exercise library the Health screens use. It runs after data-exercises.js and data-extra.js and,
+/* library.js: the exercise library the Health screens use. It runs after data-exercises.js and data-extra.js and,
    from the categories those files already carry, gives every move a type (lifting, cardio or stretch) and ONLY the
    numbers that type is tracked by. It also fills the few missing descriptions and adds the cardio moves. */
 (function () {
@@ -74,6 +74,8 @@
   CARDIO.forEach(function (e) { if (!EXTRA.some(function (x) { return x.id === e.id; })) EXTRA.push(e); });
   EK.concat(EXTRA).forEach(function (e) {
     if (!e.primer && PRIMER[e.id]) e.primer = PRIMER[e.id];
+    // Some source entries open with a bare "Steps" line.
+    if (e.steps) e.steps = e.steps.filter(function (s) { return !/^\s*steps\s*:?\s*$/i.test(s); });
     e.type = typeOf(e);
     e.metrics = metricsOf(e);
   });

@@ -18,6 +18,8 @@
     var st = S.get(), out = {}, days = {};
     function day(d) { return days[d] || (days[d] = { logs: [], added: [], skips: [] }); }
     ['logs', 'added', 'skips'].forEach(function (n) { (st[n] || []).forEach(function (x) { if (/^\d{4}-\d\d-\d\d$/.test(x.date)) day(x.date)[n].push(x); }); });
+    // one date's plan changes ride with that day (only on days that have any, so other days are not sent again)
+    (st.edits || []).forEach(function (x) { var o = day(x.date); (o.edits || (o.edits = [])).push(x); });
     Object.keys(days).forEach(function (d) { out['day/' + d] = days[d]; });
     var p = st.profile, f = st.food;
     if (p.weight || p.height || p.age || f.goal) out.profile = { profile: p, units: st.settings.units, goal: f.goal, activity: f.activity, weeks: f.weeks, goalKg: f.goalKg, bf: f.bf };
