@@ -6,7 +6,6 @@ window.ME = {
   carry: true,   // link.js / dobby.js: bring the key and talk over from the first builds once
   jobs: false,
   jobsPage: true,   // the Jobs screen for her own jobs; Drew's Dobby answers it through the hand-off
-  more: [],
   K: { key: 'mh-dobby-key', since: 'mh-dobby-since', seen: 'mh-dobby-seen', chat: 'mh-dobby-chat', tasks: 'mh-dobby-tasks', recent: 'mh-dobby-greet-recent', projects: 'mh-dobby-projects', jobs: 'mh-dobby-jobs', tell: 'mh-dobby-tell' },
   // guided ask: [key, button, words sent]
   proj: [['meals', 'Meals', 'the meal planner'], ['budget', 'Budget', 'the budget app'], ['health', 'Health', 'my health pages'], ['dobby', 'Dobby', 'my Dobby app'], ['new', 'New idea', 'a new idea of mine']],

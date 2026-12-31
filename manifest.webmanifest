@@ -5,8 +5,8 @@
   "start_url": "./index.html#/dobby",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f7f9",
-  "theme_color": "#20384f",
+  "background_color": "#15121f",
+  "theme_color": "#15121f",
   "launch_handler": {"client_mode": "focus-existing"},
   "icons": [
     {"src": "icon-48.png", "sizes": "48x48", "type": "image/png"},

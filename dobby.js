@@ -148,10 +148,10 @@
     if (force || !(a && a.closest('.elc-hb') && /^(TEXTAREA|INPUT)$/.test(a.tagName))) ec.refreshHistory();
     netLine();
   }
-  // Drew's castle: when the job list was last loaded (in the talk strip), or Can't connect with Try again above it.
+  // The castle: when the job list was last loaded (in the talk strip), or Can't connect with Try again above it.
   function netLine() {
     var P = window.JobsParts;
-    if (ME.who !== 'drew' || !P || !ec) return;
+    if (!P || !ec) return;
     var j = P.jobs(), strip = ec.root.querySelector('.elc-last'), at = strip.querySelector('.elc-at'), bar = ec.root.querySelector('.elc-cant');
     if (!at) { at = document.createElement('small'); at.className = 'elc-at'; strip.insertBefore(at, strip.lastChild); }
     at.textContent = j && j.at ? 'Loaded ' + P.clock(j.at) : '';
@@ -207,7 +207,7 @@
     save(); draw();
   });
 
-  window.addEventListener('online', function () { if (ME.who === 'drew' && window.JobsParts && DobbyLink.key()) retry(); else draw(); });
+  window.addEventListener('online', function () { if (window.JobsParts && DobbyLink.key()) retry(); else draw(); });
   window.addEventListener('offline', function () { draw(); });
   window.DobbyPage = {
     refresh: function (force) { draw(force); },
