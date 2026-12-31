@@ -192,7 +192,16 @@
   }
   function sideTipHtml(ex) { if (!isUni(ex)) return ''; var n = E.sideNote(logsFor(ex.id), ex.load); return '<div class="' + (n && !n.even ? 'tip down' : 'muted small') + ' sidetip">' + esc(sideTip(ex)) + '</div>'; }
   function weakFirst(ex) { var n = isUni(ex) && E.sideNote(logsFor(ex.id), ex.load); return n && !n.even && n.weak === 'R' ? ['R', 'L'] : ['L', 'R']; }
-  function setsText(ex, list) { return list.map(function (x) { return (ex.load === 'weight' ? E.fmt(x.w, '') + '×' : ex.load === 'band' ? bandName(x.w) + ' ×' : '') + x.r; }).join(', '); }
+  function setsText(ex, list) { return list.map(function (x) { if (written(x)) return writtenText(x); return (ex.load === 'weight' ? E.fmt(x.w, '') + '×' : ex.load === 'band' ? bandName(x.w) + ' ×' : '') + x.r; }).join(', '); }
+  // A set brought over from her paper journal keeps what was written (wt, rt, a level, a note, blanks).
+  function written(x) { return !!(x.wt || x.rt || x.note || x.lv || x.t || x.w === '' || x.r === ''); }
+  function writtenText(x) {
+    var w = x.wt || (x.w > 0 ? E.fmt(x.w, '').trim() : ''), r = x.rt || (x.r > 0 ? x.r : ''), out = w && r ? w + '×' + r : String(w || (r && r + (x.rt ? '' : ' reps')));
+    if (x.lv && !x.wt) out = 'Lv ' + x.lv + (out ? ' ' + out : '');
+    if (x.t) out = x.t + ' min' + (out ? ', ' + out : '');
+    var note = String(x.note || '').replace(/\s*\[(checked|picked|from)[^\]]*\]|merged from page \d+ undated;?\s*/g, '').trim();   // the typist's own marks stay in the data only
+    return (out || '–') + (note ? ' (' + esc(note) + ')' : '');
+  }
   function logText(ex, l) { return l.sides ? 'Left ' + setsText(ex, l.sides.L || []) + ' · Right ' + setsText(ex, l.sides.R || []) : setsText(ex, l.sets); }
   function lastLine(ex, r) {
     var p = r.prev; if (!p || !p.reps || !p.reps.length) return '';
@@ -461,7 +470,7 @@
   function xCard(x) { return '<div class="card xcard" data-x="' + esc(x.name) + '" data-rest="75"><div class="row" style="justify-content:space-between"><b>' + esc(x.name) + '</b><span class="row"><span class="muted small">Extra</span><button type="button" class="btn warn sm xrm">Remove</button></span></div>' + xTable(x.sets) + '</div>'; }
   function xSets(tb) { return $$('tr[data-s]', tb).map(function (tr) { var d = $('.d', tr); return { w: $('.w', tr).value, r: $('.r', tr).value, d: d ? d.checked : false }; }); }
   function xClean(sets) { return sets.filter(function (s) { return String(s.r).trim() !== ''; }).map(function (s) { return { w: parseFloat(s.w) || 0, r: parseFloat(s.r) || 0 }; }).filter(function (s) { return s.r > 0; }); }
-  function xText(l) { return l.sets.map(function (x) { return (x.w > 0 ? E.fmt(x.w, '') + '×' : '') + x.r; }).join(', '); }
+  function xText(l) { return l.sets.map(function (x) { if (written(x)) return writtenText(x); return (x.w > 0 ? E.fmt(x.w, '') + '×' : '') + x.r; }).join(', '); }
   function collectX(main) { return $$('.xcard', main).map(function (c) { return { name: c.getAttribute('data-x'), sets: xSets($('table', c)) }; }); }
   function xNames() { var seen = {}; st().logs.forEach(function (l) { if (l.extra && l.name) seen[l.name] = 1; }); return Object.keys(seen); }
   // ＋ Set and ✕ on a plain extra table (Tracking edit); the log page has its own handlers for these.

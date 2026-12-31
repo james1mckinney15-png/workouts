@@ -111,3 +111,30 @@ window.ME = {
     window.dispatchEvent(new Event('resize'));
   });
 })();
+
+// Misty's paper journal comes into her log once (ticket 1043), silently. It waits sealed on the Dobby relay and opens only with this phone's pairing key.
+// Her log as it was is kept under workout-app-v1-before-journal; every journal entry's id starts "jr-", so it can all be undone.
+(function () {
+  var DONE = 'mh-journal-v2', BACK = 'workout-app-v1-before-journal', KEY = 'workout-app-v1';
+  if (/[?&]owner=drew(?:&|#|$)/.test(location.search)) return;
+  window.addEventListener('load', async function () {
+    try {
+      var k = localStorage.getItem(window.ME.K.key);
+      if (localStorage.getItem(DONE) || !k || !window.DobbyWire || !window.Store) return;
+      var w = await DobbyWire.open(k), relay = 'https://script.google.com/macros/s/AKfycbzFafMYpkfeOdRrn2qVI7JB-MuIhx5HUsZ4pAWP3w1j4PA0BQB4un7rxCTuNAW78WCm/exec';
+      var res = await fetch(relay + '?drop=journal&key=' + w.relayKey, { cache: 'no-store' });   // the Dobby relay (link.js) holds it
+      if (!res.ok) return;
+      var m = await DobbyWire.unseal(w, (await res.json()).body || '', 3650 * 864e5);
+      if (!m || !Array.isArray(m.logs) || localStorage.getItem(DONE)) return;
+      if (localStorage.getItem(BACK) === null) localStorage.setItem(BACK, localStorage.getItem(KEY) || '');   // no room: throws, nothing is touched
+      var s = Store.get(), have = {};
+      s.logs.forEach(function (l) { have[l.id] = 1; });
+      s.logs = s.logs.concat(m.logs.filter(function (l) { return !have[l.id]; }));
+      Store.save();
+      if ((JSON.parse(localStorage.getItem(KEY) || '{}').logs || []).length !== s.logs.length) return;   // not saved: tried again next open
+      localStorage.setItem(DONE, new Date().toISOString());
+      if (window.Sync) Sync.push();
+      if (/^#\/(hlog|progress)/.test(location.hash)) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    } catch (e) {}
+  });
+})();

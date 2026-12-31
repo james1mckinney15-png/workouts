@@ -109,9 +109,14 @@
   }
   function val(v) { return v || v === 0 ? (v === 0 ? '' : v) : ''; }
   function box(label, cls, v, mode) { return '<label>' + label + '<input class="' + cls + '" type="text" inputmode="' + (mode || 'decimal') + '" maxlength="6" autocomplete="off" value="' + esc(val(v)) + '"></label>'; }
+  // what her paper journal said, under the boxes, where the boxes can't hold it
+  function asWritten(s, i) {
+    var a = [s.wt, s.rt && s.rt + ' reps', String(s.note || '').replace(/\s*\[(checked|picked|from)[^\]]*\]|merged from page \d+ undated;?\s*/g, '').trim()].filter(Boolean).join(' · ');
+    return a ? '<p class="small muted">' + (i == null ? '' : 'Set ' + (i + 1) + ': ') + esc(a) + '</p>' : '';
+  }
   function bodyHtml(iso, e) {
     var m = e.metrics, got = rowsFor(iso, e), rows = got.rows, first = rows[0] || {};
-    if (m.indexOf('time') >= 0) return '<div class="hl-set">' + box('Minutes', 't', first.t) + box('Level', 'lv', first.lv) + '</div>';
+    if (m.indexOf('time') >= 0) return '<div class="hl-set">' + box('Minutes', 't', first.t) + box('Level', 'lv', first.lv) + '</div>' + rows.map(function (s) { return asWritten(s); }).join('');
     if (m.indexOf('hold') >= 0) {
       // a second row once a second round is suggested
       var next = sug(iso, e), rounds = Math.max(rows.length, next && next.rounds || 1), holds = '';
@@ -130,7 +135,7 @@
       out += '<div class="hl-set"><b>' + (i + 1) + '</b>' +
         (m.indexOf('weight') >= 0 ? box('Weight', 'w', s.w) : '') +
         (m.indexOf('band') >= 0 ? '<label>Band<select class="band">' + bands.map(function (b, bi) { return '<option value="' + bi + '"' + (+s.w === bi ? ' selected' : '') + '>' + esc(b) + '</option>'; }).join('') + '</select></label>' : '') +
-        box('Reps', 'r', s.r, 'numeric') + '</div>';
+        box('Reps', 'r', s.r, 'numeric') + '</div>' + asWritten(s, i);
     }
     return '<div class="hl-step"><span>Sets</span><button type="button" data-step="-1" aria-label="Fewer sets">−</button><b>' + n + '</b><button type="button" data-step="1" aria-label="More sets">＋</button></div>' + out;
   }
@@ -156,13 +161,16 @@
   }
   function num(el) { var v = el ? parseFloat(String(el.value).replace(',', '.')) : 0; return v > 0 ? v : 0; }
   function upsert(iso, e, body) {
-    var m = e.metrics, sets = [], rows = $$('.hl-set', body);
-    rows.forEach(function (row) {
-      if (m.indexOf('time') >= 0) { var t = num($('.t', row)), lv = num($('.lv', row)); if (t || lv) sets.push({ t: t, lv: lv }); }
+    var m = e.metrics, sets = [], rows = $$('.hl-set', body), old = rowsFor(iso, e).rows;
+    // an untouched journal set stays as it was (its written text, note and blanks)
+    function same(o, a) { return !!o && !!(o.wt || o.rt || o.note || o.w === '' || o.r === '') && a.every(function (p) { return (+o[p[0]] || 0) === p[1]; }); }
+    rows.forEach(function (row, i) {
+      if (m.indexOf('time') >= 0) { var t = num($('.t', row)), lv = num($('.lv', row)); if (same(old[i], [['t', t], ['lv', lv]])) sets.push(old[i]); else if (t || lv) sets.push({ t: t, lv: lv }); }
       else if (m.indexOf('hold') >= 0) { var sec = num($('.r', row)), reach = $('.reach', row) ? $('.reach', row).value : ''; if (sec || reach) sets.push(reach ? { r: sec, reach: reach } : { r: sec }); }
       else {
         var w = num($('.w', row)), r = num($('.r', row)), band = $('.band', row);
-        if (w || r) sets.push({ w: band ? +band.value : w, r: r });
+        if (same(old[i], [['w', band ? +band.value : w], ['r', r]])) sets.push(old[i]);
+        else if (w || r) sets.push({ w: band ? +band.value : w, r: r });
         else if (band && +band.value) sets.push({ w: +band.value, r: 0 });
       }
     });
